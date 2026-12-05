@@ -1,0 +1,63 @@
+# Metadata formats
+
+## Workspace — `.layout/config.toml`
+
+```toml
+schema_version = 1
+```
+
+Newer-than-CLI schemas are refused. Older schemas load for `status`/`check`/`migrate` but mutating commands require current schema (`migrate` contract).
+
+## Task — `task.toml`
+
+```toml
+schema_version = 1
+id = "T-001"
+status = "active"          # active | completed | cancelled
+parent = ""
+projects = ["billing"]
+created_at = "2026-01-01T00:00:00Z"
+updated_at = "2026-01-01T00:00:00Z"
+# completed_at / cancelled_at / cancel_reason when applicable
+```
+
+Human narrative belongs in `TASK.md`.
+
+### Status vs location
+
+| Status | Meaning |
+|--------|---------|
+| active | Work in progress |
+| completed | Finished successfully |
+| cancelled | Terminated |
+
+| Location | Meaning |
+|----------|---------|
+| `work/...` | Present in active tree |
+| `archive/<id>/` | Physically archived |
+
+`archive` / `restore` move directories; they do not change `completed`/`cancelled`.
+
+## Agent — `agents/<id>/agent.toml`
+
+```toml
+schema_version = 1
+id = "implementer"
+role = "implementation"
+status = "joined"          # joined | left
+joined_at = "..."
+left_at = ""
+```
+
+Membership is the set of `agent.toml` files — not an array inside `task.toml`.
+
+## IDs
+
+- Pattern: `^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$`
+- Task IDs unique across the whole workspace (including archive)
+- Agent IDs unique within a task
+- Windows reserved names rejected; case-fold conflicts treated as conflicts
+
+## Transactions — `.layout/transactions/*.json`
+
+Used for multi-object operations. `recover` commits or rolls back pending records using fixed rules.

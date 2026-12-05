@@ -1,0 +1,45 @@
+name = "task"
+schema_version = 1
+description = "Recursive work unit; agent and child slots are deferred"
+
+[[entries]]
+path = "task.toml"
+kind = "file"
+
+[[entries]]
+path = "TASK.md"
+kind = "file"
+
+[[entries]]
+path = "input"
+kind = "dir"
+optional = true
+
+[[entries]]
+path = "output"
+kind = "dir"
+optional = true
+
+[[entries]]
+path = "agents"
+kind = "dir"
+optional = true
+
+[[entries]]
+path = "agents/{agent-id}"
+kind = "pattern"
+pattern = "agent"
+optional = true
+deferred = true
+
+[[entries]]
+path = "children"
+kind = "dir"
+optional = true
+
+[[entries]]
+path = "children/{task-id}"
+kind = "pattern"
+pattern = "task"
+optional = true
+deferred = true

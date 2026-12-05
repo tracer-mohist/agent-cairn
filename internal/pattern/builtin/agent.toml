@@ -1,0 +1,15 @@
+name = "agent"
+schema_version = 1
+description = "Independent agent working area"
+
+[[entries]]
+path = "agent.toml"
+kind = "file"
+
+[[entries]]
+path = "scratch"
+kind = "dir"
+
+[[entries]]
+path = "artifacts"
+kind = "dir"

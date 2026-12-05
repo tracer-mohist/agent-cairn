@@ -1,0 +1,6 @@
+/agents-workspace
+*.exe
+*.test
+/bin/
+/dist/
+.DS_Store

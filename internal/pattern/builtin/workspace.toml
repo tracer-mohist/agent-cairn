@@ -1,0 +1,47 @@
+name = "workspace"
+schema_version = 1
+description = "Workspace root tool structure"
+
+[[entries]]
+path = ".layout"
+kind = "dir"
+
+[[entries]]
+path = ".layout/patterns"
+kind = "dir"
+
+[[entries]]
+path = ".layout/locks"
+kind = "dir"
+
+[[entries]]
+path = ".layout/transactions"
+kind = "dir"
+
+[[entries]]
+path = ".layout/config.toml"
+kind = "file"
+
+[[entries]]
+path = "AGENTS.md"
+kind = "file"
+
+[[entries]]
+path = "shared"
+kind = "dir"
+
+[[entries]]
+path = "projects"
+kind = "dir"
+
+[[entries]]
+path = "inbox"
+kind = "dir"
+
+[[entries]]
+path = "work"
+kind = "dir"
+
+[[entries]]
+path = "archive"
+kind = "dir"
