@@ -5,15 +5,24 @@
 - Does not execute or schedule agents
 - Does not store credentials or conversation history
 - Does not implement an ACL / permission server
-- Does not reimplement Git or manage worktrees
-- Does not create `repository/` directories or claim Git isolation
+- Does not reimplement Git, create workspace-root repos, or manage worktrees
+- Does not create agent `repository/` directories or claim VCS isolation
+- Does not write `.gitignore` during `init` (sample ignore guidance lives in docs only)
 - Does not auto-repair user content or auto-gc beyond `inbox discard`
 - Does not maintain a duplicate static filesystem index
 - Does not impose framework layouts on `projects/`
+- Does not orchestrate submodules, monorepos, or git-index / branch / commit operations
+- Does not provide product-side CI/CD platform features inside the CLI
 
-## Git
+## Git boundary
 
-Use external git/worktree tooling. Source collaboration for projects should use branches, commits, and merges — not `promote` as a substitute for merge.
+Workspace ≠ Git repository. Lifecycle, locks, and promote are filesystem contracts.
+
+- Project-local Git is **user-owned**. Optional worktrees are external project practice, not Workspace features.
+- `promote` publishes files (copy, retain source, no overwrite). It is **not** a substitute for `git add` / `commit` / `merge` / PR.
+- Promoting into a Git-tracked path under `projects/` only places files; the project's Git tool owns index/branch/commit.
+- `check` never requires or forbids `.git`.
+- v1 does not detect dirty Git trees before promote — only filesystem conflicts.
 
 ## Security
 

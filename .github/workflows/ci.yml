@@ -1,0 +1,39 @@
+# Project CI for agents-workspace. Calls Make only — no duplicated gate logic.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify-linux:
+    name: verify-ci (linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22.x"
+          cache: true
+      - name: Download modules (incl. pinned staticcheck)
+        run: go mod download
+      - name: make verify-ci
+        run: make verify-ci
+
+  verify-windows:
+    name: verify (windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22.x"
+          cache: true
+      - name: Download modules
+        run: go mod download
+      # Windows: fmt-check, lint, test, build (race optional / often slow on runners)
+      - name: make fmt-check lint test build
+        shell: bash
+        run: make fmt-check lint test build

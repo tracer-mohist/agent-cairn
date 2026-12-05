@@ -4,11 +4,15 @@ Production-oriented CLI for managing a **shared workspace** used by many Code Ag
 
 Directories provide stable physical organization. Metadata (`task.toml`, `agent.toml`) holds identities and relationships. Projects keep their native structure. The CLI performs safe cross-boundary operations: intake, import, promote, archive/restore, and structural checks.
 
+A Workspace is **not** a Git repository by default. The CLI never runs `git init`, never writes `.gitignore`, and never treats Git as concurrency or lifecycle. See [Architecture — Git boundary](docs/architecture.md#git-boundary-and-versioned-content).
+
 ## Install
 
 ```bash
 go install agents-workspace/cmd/agents-workspace@latest
 # or from this repo:
+make build   # → bin/agents-workspace
+# or:
 go build -o agents-workspace ./cmd/agents-workspace
 ```
 
@@ -44,17 +48,17 @@ agents-workspace check --json
 ## What it manages
 
 ```text
-workspace/
-├── .layout/          # config, patterns, locks, transactions
+workspace/                 # NOT required to be a git root
+├── .layout/               # config, patterns, locks, transactions
 ├── AGENTS.md
 ├── shared/
-├── projects/         # authoritative project trees (native layout)
+├── projects/              # authoritative project trees (native layout; optional own repos)
 ├── inbox/
-├── work/<task-id>/   # active tasks
+├── work/<task-id>/        # active tasks
 └── archive/<task-id>/
 ```
 
-Each task agent gets isolated `scratch/` and `artifacts/`. Promote publishes from `artifacts/` to `output/`, `shared/`, or `projects/` without silent overwrite.
+Each task agent gets isolated `scratch/` and `artifacts/`. Promote publishes from `artifacts/` to `output/`, `shared/`, or `projects/` without silent overwrite — filesystem publish, not a Git merge.
 
 ## Design docs
 
@@ -63,15 +67,19 @@ Each task agent gets isolated `scratch/` and `artifacts/`. Promote publishes fro
 - [Metadata](docs/metadata.md)
 - [Patterns](docs/patterns.md)
 - [Limitations](docs/limitations.md)
+- [Development](docs/development.md)
 
-## Develop
+## Development
+
+Project engineering (format, lint, test, build, release) uses a single Makefile entry. See [docs/development.md](docs/development.md).
 
 ```bash
-gofmt -w ./cmd ./internal
-go vet ./...
-go test ./...
-go test -race ./internal/task ./internal/fsx ./internal/tx ./internal/cli
+make verify      # fmt-check + lint + test + build
+make verify-ci   # verify + race
+make hooks-install   # optional local hooks → Make
 ```
+
+Do not use `--no-verify` or skip lint to force green; fix source or tests.
 
 ## License
 

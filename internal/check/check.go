@@ -58,14 +58,7 @@ func Run(ws *root.Workspace, rel string) (map[string]any, error) {
 			issues = append(issues, Issue{Severity: "error", Code: "duplicate_task_id", Message: "duplicate task id", Path: loc.RelDir + " and " + other.RelDir})
 		}
 		byID[loc.ID] = loc
-		if loc.Meta.ID != loc.ID && loc.Meta.ID != "" {
-			// ok
-		}
-		if loc.Meta.Parent != "" {
-			if _, ok := byID[loc.Meta.Parent]; !ok {
-				// parent may appear later in scan; check after
-			}
-		}
+		// Parent existence is checked after the full scan (parents may appear later).
 		for _, p := range loc.Meta.Projects {
 			proj := filepath.Join(ws.Root, schema.DirProjects, filepath.FromSlash(p))
 			if !fsx.Exists(proj) {

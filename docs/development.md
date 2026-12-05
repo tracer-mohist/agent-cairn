@@ -1,0 +1,80 @@
+# Development
+
+Engineering quality for **this repository** (building `agents-workspace`).  
+This is **not** a product feature of managed Workspace roots. See [Git boundary](architecture.md#git-boundary-and-versioned-content).
+
+## Philosophy
+
+1. **Correctness** — tests and race checks catch real failures
+2. **Maintainability** — one entrypoint (`Makefile`), readable scripts, pinned tools
+3. **Consistency** — same rules for Agent, human, and CI
+4. **Reproducibility** — pinned versions; no `@latest` for gates
+5. **Simplicity** — `gofmt` + `go vet` + pinned `staticcheck`; no mega-linter stacks
+
+Automation owns deterministic work (format, vet, test invocation). When a gate fails, fix **source or tests** — do not use `--no-verify`, skip lint, or weaken CI to go green.
+
+## Prerequisites
+
+- Go **1.22.x** (matches `go.mod`)
+- Make
+- Git
+
+## One command
+
+```bash
+make verify      # local full gate: fmt-check + lint + test + build
+make verify-ci   # CI gate: verify + test-race
+```
+
+| Target | What it does |
+|--------|----------------|
+| `make fmt` | `gofmt -w` on all `.go` |
+| `make fmt-check` | Fail if any file needs format |
+| `make lint` | `go vet` + pinned `staticcheck` |
+| `make test` | `go test ./...` |
+| `make test-race` | `go test -race ./...` |
+| `make build` | `bin/agents-workspace` |
+| `make release-build` | Cross-compile into `dist/` + `SHA256SUMS` |
+| `make hooks-install` | `git config core.hooksPath .githooks` |
+| `make hooks-uninstall` | Unset hooks path |
+
+## Tool pins
+
+- Go: `1.22` in `go.mod`; CI uses `1.22.x`
+- `staticcheck`: exact module version via [`tools.go`](../tools.go) and `go.mod` (never `@latest` in Make/CI)
+
+Add or bump tools only through `tools.go` + `go get` / `go mod tidy`.
+
+## Git hooks (optional)
+
+```bash
+make hooks-install
+```
+
+| Hook | Runs |
+|------|------|
+| `pre-commit` | `make fmt-check lint test` |
+| `pre-push` | `make verify` |
+
+Hooks call Make only (no duplicated rules). They are convenience; **CI is the authoritative gate** even if hooks are skipped. `--no-verify` is not an accepted workflow for this project.
+
+## CI / CD
+
+- **CI** (`.github/workflows/ci.yml`): on push/PR to `main` — Linux `make verify-ci`; Windows `fmt-check` + `lint` + `test` + `build`
+- **CD** (`.github/workflows/release.yml`): on annotated tag `v*` — `verify-ci` then `release-build`, upload `dist/` artifacts
+
+Do **not** create release tags from routine development agents. Version string: update `internal/cli.Version` in the same change set that cuts a release tag.
+
+## Troubleshooting
+
+| Failure | Action |
+|---------|--------|
+| `fmt-check` | Run `make fmt`, commit |
+| `go vet` / `staticcheck` | Fix the reported code; avoid project-wide `//nolint` |
+| Tests | Fix code or tests; do not delete failing coverage to go green |
+| `schema_too_new` / migrate | See [limitations](limitations.md); v1 has no historical migrator |
+| Race flake | Re-run; if persistent, fix the data race — do not drop `test-race` from CI |
+
+## Layout reminder
+
+Product workspace layout (`work/`, `inbox/`, `.layout/locks`, …) is managed by the CLI at runtime. Engineering files (`Makefile`, `.githooks`, workflows) belong only to **this** git repository.

@@ -1,0 +1,61 @@
+package fsx
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestResolveUnderRejectsEscapeAndAbsolute(t *testing.T) {
+	root := t.TempDir()
+	if _, _, err := ResolveUnder(root, "../outside"); err == nil {
+		t.Fatal("expected .. escape rejection")
+	}
+	if _, _, err := ResolveUnder(root, "/etc/passwd"); err == nil {
+		t.Fatal("expected absolute rejection")
+	}
+	abs, rel, err := ResolveUnder(root, "ok/file.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Base(abs) != "file.txt" || rel == "" {
+		t.Fatalf("abs=%s rel=%s", abs, rel)
+	}
+}
+
+func TestRejectSymlink(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(root, "real")
+	if err := os.Mkdir(target, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "link")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skip("symlinks not supported:", err)
+	}
+	if err := RejectSymlink(link); err == nil {
+		t.Fatal("expected symlink rejection")
+	}
+	if err := RejectSymlink(target); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAtomicWriteAndRenameNoOverwrite(t *testing.T) {
+	root := t.TempDir()
+	p := filepath.Join(root, "meta.toml")
+	if err := WriteFileAtomic(p, []byte("a=1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(root, "dest")
+	if err := os.WriteFile(dst, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(root, "src")
+	if err := os.WriteFile(src, []byte("y"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := RenameNoReplace(src, dst); err == nil {
+		t.Fatal("expected no-replace failure")
+	}
+}
