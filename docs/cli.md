@@ -46,11 +46,11 @@ Errors use stable `code`, human `message`, structured `details`, and `retryable`
 
 ### Workspace
 
-- `init [ROOT]`
+- `init [ROOT]` — creates missing tool dirs + `config.toml` only; **never** runs `git init` or writes `.gitignore`
 - `status`
 - `tree [PATH] [--depth N] [--limit N]`
-- `path <AREA>`
-- `check [PATH]`
+- `path <AREA>` — areas: `root`, `shared`, `projects`, `inbox`, `work`, `archive`, `task`, `input`, `output`, `children`, `agents`, `agent`, `scratch`, `artifacts` (no `repository`)
+- `check [PATH]` — read-only integrity; does **not** inspect `.git`
 - `recover [--dry-run]`
 - `migrate [--dry-run]`
 - `version`
@@ -76,7 +76,7 @@ Errors use stable `code`, human `message`, structured `details`, and `retryable`
 
 - `intake <SOURCE> [--as NAME]` — copy into `inbox/`
 - `inbox list|discard <ITEM>`
-- `promote <ARTIFACT> --to <DEST> [--dry-run]` — from current agent `artifacts/` only
+- `promote <ARTIFACT> --to <DEST> [--dry-run]` — from current agent `artifacts/` only; filesystem publish (copy, no overwrite), **not** a Git merge/commit
 
 ## Example session
 

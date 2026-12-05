@@ -6,7 +6,7 @@ Patterns describe how to create structures. They are not rigid validators that f
 
 - `workspace` — root tool directories
 - `task` — `task.toml` + `TASK.md`; deferred `agents/{agent-id}` and `children/{task-id}`
-- `agent` — `agent.toml` + `scratch/` + `artifacts/`
+- `agent` — `agent.toml` + `scratch/` + `artifacts/` (no `repository/` or worktree slots)
 
 ## Semantics
 

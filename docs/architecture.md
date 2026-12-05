@@ -27,6 +27,54 @@
 
 There is no global database or static directory index. Task lookup scans `task.toml` files.
 
+## Git boundary and versioned content
+
+**Invariant: a Workspace is not a Git repository by default, and the CLI never treats it as one.**
+
+| Rule | Meaning |
+|------|---------|
+| No required `.git/` | `init` never runs `git init` |
+| No forced ignore file | `init` never writes `.gitignore` |
+| Lifecycle ≠ VCS | Task/Agent identity and state are CLI + TOML + filesystem |
+| Concurrency ≠ Git | Multi-agent safety is LockProvider + transactions, not a workspace repo |
+| Promote ≠ merge | `promote` is filesystem publish (copy, no overwrite); commits/PRs stay with project Git tools |
+| `check` ignores `.git` | Presence or absence of `.git` is never an error or warning |
+
+### Control plane vs runtime
+
+Users *may* optionally put Git at the workspace root or under subsets. Guidance only (CLI does not install it):
+
+- **Often version (control plane):** `.layout/config.toml`, `.layout/patterns/`, `AGENTS.md`, selected `shared/` knowledge
+- **Never version by contract (runtime):** `.layout/locks/`, `.layout/transactions/`, typically `work/`, `inbox/`, `archive/`, live agent `scratch/` / `artifacts/`
+- **Independently version:** each `projects/<name>/` as its own repo when desired
+
+Sample ignore guidance (copy manually if you choose to version the root):
+
+```gitignore
+.layout/locks/
+.layout/transactions/
+work/
+inbox/
+archive/
+```
+
+### Agent writable areas
+
+In v1 agents own only `scratch/` and `artifacts/`. There is no agent `repository/` path and no worktree CLI. Project edits belong under `projects/` (or external clones) with **user-owned** Git workflows. Project-local worktrees are optional and external — not a Workspace primitive.
+
+### Directory structure
+
+```text
+workspace/                 # NOT required to be a git root
+├── .layout/               # tool control plane (+ runtime locks/tx)
+├── AGENTS.md
+├── shared/
+├── projects/              # N independent projects / repos / non-git trees
+├── inbox/
+├── work/
+└── archive/
+```
+
 ## Lifecycle
 
 ```text
@@ -46,6 +94,7 @@ Task **status** (`active|completed|cancelled`) is independent of **storage locat
 - Multi-resource locks acquired in sorted order
 - Multi-object ops may write `.layout/transactions/` records
 - `recover` applies deterministic commit/rollback rules only
+- A workspace-level Git repo must not be used as a concurrency backplane
 
 ## Threat model
 
