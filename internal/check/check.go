@@ -1,0 +1,138 @@
+package check
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+
+	"agents-workspace/internal/agent"
+	"agents-workspace/internal/fsx"
+	"agents-workspace/internal/pattern"
+	"agents-workspace/internal/root"
+	"agents-workspace/internal/schema"
+	"agents-workspace/internal/task"
+)
+
+type Issue struct {
+	Severity string `json:"severity"` // error | warning
+	Code     string `json:"code"`
+	Message  string `json:"message"`
+	Path     string `json:"path,omitempty"`
+}
+
+func Run(ws *root.Workspace, rel string) (map[string]any, error) {
+	var issues []Issue
+	if !fsx.Exists(filepath.Join(ws.Root, schema.DirLayout, schema.FileConfig)) {
+		issues = append(issues, Issue{Severity: "error", Code: "not_initialized", Message: "workspace config missing"})
+	}
+	for _, d := range []string{schema.DirShared, schema.DirProjects, schema.DirInbox, schema.DirWork, schema.DirArchive} {
+		p := filepath.Join(ws.Root, d)
+		if !fsx.Exists(p) {
+			issues = append(issues, Issue{Severity: "warning", Code: "missing_dir", Message: "business directory missing", Path: d})
+		} else if err := fsx.RejectSymlink(p); err != nil {
+			issues = append(issues, Issue{Severity: "error", Code: "symlink_root_dir", Message: err.Error(), Path: d})
+		}
+	}
+
+	patterns, err := pattern.LoadAll(ws.Root)
+	if err != nil {
+		issues = append(issues, Issue{Severity: "error", Code: "pattern_load", Message: err.Error()})
+	} else if verrs := pattern.ValidateAll(patterns); len(verrs) > 0 {
+		for _, v := range verrs {
+			issues = append(issues, Issue{Severity: "error", Code: "pattern_invalid", Message: v})
+		}
+	}
+
+	locs, err := task.Scan(ws.Root)
+	if err != nil {
+		issues = append(issues, Issue{Severity: "error", Code: "task_scan", Message: err.Error()})
+	}
+	byID := map[string]task.Location{}
+	fold := map[string]string{}
+	for _, loc := range locs {
+		if prev, ok := fold[schema.FoldKey(loc.ID)]; ok && prev != loc.ID {
+			issues = append(issues, Issue{Severity: "error", Code: "id_case_conflict", Message: "task id case conflict", Path: loc.RelDir})
+		}
+		fold[schema.FoldKey(loc.ID)] = loc.ID
+		if other, ok := byID[loc.ID]; ok {
+			issues = append(issues, Issue{Severity: "error", Code: "duplicate_task_id", Message: "duplicate task id", Path: loc.RelDir + " and " + other.RelDir})
+		}
+		byID[loc.ID] = loc
+		if loc.Meta.ID != loc.ID && loc.Meta.ID != "" {
+			// ok
+		}
+		if loc.Meta.Parent != "" {
+			if _, ok := byID[loc.Meta.Parent]; !ok {
+				// parent may appear later in scan; check after
+			}
+		}
+		for _, p := range loc.Meta.Projects {
+			proj := filepath.Join(ws.Root, schema.DirProjects, filepath.FromSlash(p))
+			if !fsx.Exists(proj) {
+				issues = append(issues, Issue{Severity: "error", Code: "missing_project", Message: "linked project missing", Path: loc.RelDir + " -> " + p})
+			}
+		}
+		agents, _ := agent.List(loc.AbsDir)
+		seenAgent := map[string]struct{}{}
+		for _, a := range agents {
+			if _, ok := seenAgent[schema.FoldKey(a.ID)]; ok {
+				issues = append(issues, Issue{Severity: "error", Code: "agent_case_conflict", Message: "agent id case conflict", Path: loc.RelDir})
+			}
+			seenAgent[schema.FoldKey(a.ID)] = struct{}{}
+			dir := agent.Dir(loc.AbsDir, a.ID)
+			if a.ID != filepath.Base(dir) {
+				issues = append(issues, Issue{Severity: "warning", Code: "agent_dir_mismatch", Message: "agent id and directory name differ", Path: root.Rel(ws.Root, dir)})
+			}
+		}
+	}
+	// parent existence
+	for _, loc := range locs {
+		if loc.Meta.Parent == "" {
+			continue
+		}
+		if _, ok := byID[loc.Meta.Parent]; !ok {
+			issues = append(issues, Issue{Severity: "error", Code: "missing_parent", Message: "parent task missing", Path: loc.RelDir})
+		}
+	}
+
+	if rel != "" && rel != "." {
+		abs, _, err := fsx.ResolveUnder(ws.Root, rel)
+		if err != nil {
+			issues = append(issues, Issue{Severity: "error", Code: "path_escape", Message: err.Error(), Path: rel})
+		} else {
+			_ = filepath.WalkDir(abs, func(path string, d os.DirEntry, err error) error {
+				if err != nil {
+					return nil
+				}
+				if d.Type()&os.ModeSymlink != 0 {
+					target, _ := os.Readlink(path)
+					if strings.Contains(target, "..") {
+						issues = append(issues, Issue{Severity: "warning", Code: "symlink", Message: "symlink present", Path: root.Rel(ws.Root, path)})
+					}
+					if _, err := fsx.RelContained(ws.Root, path); err != nil {
+						issues = append(issues, Issue{Severity: "error", Code: "symlink_escape", Message: "symlink escapes workspace", Path: root.Rel(ws.Root, path)})
+					}
+				}
+				return nil
+			})
+		}
+	}
+
+	if issues == nil {
+		issues = []Issue{}
+	}
+	errors, warnings := 0, 0
+	for _, i := range issues {
+		if i.Severity == "error" {
+			errors++
+		} else {
+			warnings++
+		}
+	}
+	return map[string]any{
+		"ok":       errors == 0,
+		"errors":   errors,
+		"warnings": warnings,
+		"issues":   issues,
+	}, nil
+}

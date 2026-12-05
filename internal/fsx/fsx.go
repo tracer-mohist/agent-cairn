@@ -1,0 +1,316 @@
+package fsx
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"agents-workspace/internal/schema"
+)
+
+func Abs(path string) (string, error) {
+	return filepath.Abs(path)
+}
+
+func Exists(path string) bool {
+	_, err := os.Lstat(path)
+	return err == nil
+}
+
+func EnsureDir(path string, mode os.FileMode) error {
+	return os.MkdirAll(path, mode)
+}
+
+func WriteFileAtomic(path string, data []byte, mode os.FileMode) error {
+	dir := filepath.Dir(path)
+	if err := EnsureDir(dir, 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, ".tmp-*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpName)
+		}
+	}()
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(mode); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpName, path); err != nil {
+		return err
+	}
+	cleanup = false
+	return nil
+}
+
+func MkdirNew(path string, mode os.FileMode) error {
+	err := os.Mkdir(path, mode)
+	if err == nil {
+		return nil
+	}
+	if os.IsExist(err) {
+		return schema.Conflict("already_exists", fmt.Sprintf("path already exists: %s", path), map[string]any{"path": path})
+	}
+	return err
+}
+
+func ContainmentError(root, candidate string) error {
+	rel, err := RelContained(root, candidate)
+	if err != nil {
+		return err
+	}
+	_ = rel
+	return nil
+}
+
+func RelContained(root, candidate string) (string, error) {
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		return "", err
+	}
+	absCand, err := filepath.Abs(candidate)
+	if err != nil {
+		return "", err
+	}
+	// Resolve symlinks for containment check when possible.
+	if resolved, err := filepath.EvalSymlinks(absRoot); err == nil {
+		absRoot = resolved
+	}
+	parent := filepath.Dir(absCand)
+	base := filepath.Base(absCand)
+	if resolvedParent, err := filepath.EvalSymlinks(parent); err == nil {
+		absCand = filepath.Join(resolvedParent, base)
+	} else if Exists(absCand) {
+		if resolved, err := filepath.EvalSymlinks(absCand); err == nil {
+			absCand = resolved
+		}
+	}
+	rel, err := filepath.Rel(absRoot, absCand)
+	if err != nil {
+		return "", schema.Validation("path_escape", "path escapes workspace", map[string]any{
+			"root": absRoot, "path": absCand,
+		})
+	}
+	if rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
+		return "", schema.Validation("path_escape", "path escapes workspace", map[string]any{
+			"root": absRoot, "path": absCand,
+		})
+	}
+	return rel, nil
+}
+
+func ResolveUnder(root, relOrAbs string) (string, string, error) {
+	if relOrAbs == "" {
+		return "", "", schema.Usage("missing_path", "path is required", nil)
+	}
+	var candidate string
+	if filepath.IsAbs(relOrAbs) {
+		candidate = relOrAbs
+	} else {
+		candidate = filepath.Join(root, relOrAbs)
+	}
+	rel, err := RelContained(root, candidate)
+	if err != nil {
+		return "", "", err
+	}
+	abs := filepath.Join(root, filepath.FromSlash(rel))
+	return abs, filepath.ToSlash(rel), nil
+}
+
+func CopyFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	info, err := in.Stat()
+	if err != nil {
+		return err
+	}
+	if err := EnsureDir(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(dst), ".copy-*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	ok := false
+	defer func() {
+		if !ok {
+			_ = os.Remove(tmpName)
+		}
+	}()
+	if _, err := io.Copy(tmp, in); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(info.Mode()); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if Exists(dst) {
+		return schema.Conflict("destination_exists", fmt.Sprintf("destination already exists: %s", dst), map[string]any{"path": dst})
+	}
+	if err := os.Rename(tmpName, dst); err != nil {
+		return err
+	}
+	ok = true
+	return nil
+}
+
+func CopyTree(src, dst string) error {
+	info, err := os.Lstat(src)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return CopyFile(src, dst)
+	}
+	if Exists(dst) {
+		return schema.Conflict("destination_exists", fmt.Sprintf("destination already exists: %s", dst), map[string]any{"path": dst})
+	}
+	parent := filepath.Dir(dst)
+	tmp, err := os.MkdirTemp(parent, ".tree-*")
+	if err != nil {
+		return err
+	}
+	ok := false
+	defer func() {
+		if !ok {
+			_ = os.RemoveAll(tmp)
+		}
+	}()
+	if err := copyDirContents(src, tmp); err != nil {
+		return err
+	}
+	if Exists(dst) {
+		return schema.Conflict("destination_exists", fmt.Sprintf("destination already exists: %s", dst), map[string]any{"path": dst})
+	}
+	if err := os.Rename(tmp, dst); err != nil {
+		return err
+	}
+	ok = true
+	return nil
+}
+
+func copyDirContents(src, dst string) error {
+	if err := EnsureDir(dst, 0o755); err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(src)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		s := filepath.Join(src, e.Name())
+		d := filepath.Join(dst, e.Name())
+		info, err := os.Lstat(s)
+		if err != nil {
+			return err
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return schema.Validation("symlink_rejected", "symlinks are not copied", map[string]any{"path": s})
+		}
+		if info.IsDir() {
+			if err := copyDirContents(s, d); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := CopyFile(s, d); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func RenameNoReplace(src, dst string) error {
+	if Exists(dst) {
+		return schema.Conflict("destination_exists", fmt.Sprintf("destination already exists: %s", dst), map[string]any{"path": dst})
+	}
+	if err := EnsureDir(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	if err := os.Rename(src, dst); err != nil {
+		return schema.Operational("rename_failed", err.Error(), map[string]any{"from": src, "to": dst})
+	}
+	return nil
+}
+
+func IsSymlink(path string) (bool, error) {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return false, err
+	}
+	return info.Mode()&os.ModeSymlink != 0, nil
+}
+
+func RejectSymlink(path string) error {
+	ok, err := IsSymlink(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	if ok {
+		return schema.Validation("symlink_rejected", fmt.Sprintf("symbolic link not allowed: %s", path), map[string]any{"path": path})
+	}
+	return nil
+}
+
+func ValidatePathSegment(seg string) error {
+	if seg == "" || seg == "." || seg == ".." {
+		return schema.Validation("invalid_path_segment", fmt.Sprintf("invalid path segment %q", seg), nil)
+	}
+	if strings.ContainsAny(seg, `\/`) {
+		return schema.Validation("invalid_path_segment", fmt.Sprintf("invalid path segment %q", seg), nil)
+	}
+	return schema.ValidateID(seg)
+}
+
+func ValidateRelProjectPath(rel string) error {
+	rel = filepath.ToSlash(rel)
+	if rel == "" || strings.HasPrefix(rel, "/") || strings.Contains(rel, ":") {
+		return schema.Validation("invalid_project_path", "project path must be relative", map[string]any{"path": rel})
+	}
+	parts := strings.Split(rel, "/")
+	seen := map[string]string{}
+	for _, p := range parts {
+		if err := ValidatePathSegment(p); err != nil {
+			return err
+		}
+		fold := schema.FoldKey(p)
+		if prev, ok := seen[fold]; ok && prev != p {
+			return schema.Validation("case_conflict", "path has case-insensitive conflict", map[string]any{"a": prev, "b": p})
+		}
+		seen[fold] = p
+	}
+	return nil
+}
