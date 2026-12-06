@@ -1,5 +1,6 @@
 # Tag-triggered cross-compile. Does not create tags — push an annotated v* tag to run.
 # Artifacts are uploaded for download; attaching to a forge Release is optional/forge-specific.
+# Gate and build logic live under scripts/; this workflow only invokes Make.
 name: release
 
 on:
