@@ -28,6 +28,10 @@ Workspace ≠ Git repository. Lifecycle, locks, and promote are filesystem contr
 
 Path containment and locks reduce cooperative mistakes. Any agent with shell access to the workspace can bypass the CLI.
 
+## Event notes
+
+Event notes are auxiliary. A failed note write does not undo the primary filesystem/TOML change; callers see an `event_note_failed` warning. Notes are not a complete audit ledger and are not consulted by `recover`.
+
 ## Platform notes
 
 - Locks use OS-native file locking (Unix `flock`, Windows `LockFileEx`)

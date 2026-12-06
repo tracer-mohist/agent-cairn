@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"agents-workspace/internal/agent"
+	"agents-workspace/internal/event"
 	"agents-workspace/internal/fsx"
 	"agents-workspace/internal/inbox"
 	"agents-workspace/internal/lock"
@@ -18,6 +20,34 @@ import (
 type Service struct {
 	WS   *root.Workspace
 	Lock lock.Provider
+	// lastWarnings holds event_note_failed strings from the most recent mutating call.
+	warnMu       sync.Mutex
+	lastWarnings []string
+}
+
+// TakeWarnings returns and clears non-fatal warnings from the last mutation (event note failures).
+func (s *Service) TakeWarnings() []string {
+	s.warnMu.Lock()
+	defer s.warnMu.Unlock()
+	w := s.lastWarnings
+	s.lastWarnings = nil
+	return w
+}
+
+func (s *Service) clearWarnings() {
+	s.warnMu.Lock()
+	s.lastWarnings = nil
+	s.warnMu.Unlock()
+}
+
+func (s *Service) note(d event.Draft) {
+	w := event.TryEmit(s.WS.Root, s.Lock, d)
+	if len(w) == 0 {
+		return
+	}
+	s.warnMu.Lock()
+	s.lastWarnings = append(s.lastWarnings, w...)
+	s.warnMu.Unlock()
 }
 
 func (s *Service) Create(id, parent string, projects []string) (*Location, error) {
@@ -103,6 +133,18 @@ func (s *Service) Create(id, parent string, projects []string) (*Location, error
 		_ = fsx.WriteFileAtomic(taskMD, []byte("# Task\n\n## Objective\n\n## Scope\n\n## Constraints\n\n## Acceptance Criteria\n"), 0o644)
 	}
 	_ = tx.Commit(s.WS.Root, rec)
+	s.clearWarnings()
+	s.note(event.Draft{
+		Kind:    event.KindTaskCreated,
+		Actor:   event.ActorWorkspace,
+		Task:    id,
+		Subject: root.Rel(s.WS.Root, dest),
+		Result:  "ok",
+		Changes: []string{"status=active"},
+		References: []string{
+			filepath.ToSlash(filepath.Join(root.Rel(s.WS.Root, dest), schema.FileTask)),
+		},
+	})
 	return &Location{ID: id, AbsDir: dest, RelDir: root.Rel(s.WS.Root, dest), Archived: false, Meta: meta}, nil
 }
 
@@ -181,6 +223,20 @@ func (s *Service) finish(id string, status schema.TaskStatus, reason string) (*L
 	if err := WriteMeta(loc.AbsDir, loc.Meta); err != nil {
 		return nil, err
 	}
+	s.clearWarnings()
+	kind := event.KindTaskCompleted
+	if status == schema.TaskCancelled {
+		kind = event.KindTaskCancelled
+	}
+	s.note(event.Draft{
+		Kind:    kind,
+		Actor:   event.ActorWorkspace,
+		Task:    id,
+		Subject: loc.RelDir,
+		Result:  "ok",
+		Reason:  reason,
+		Changes: []string{"status=" + string(status)},
+	})
 	return loc, nil
 }
 
@@ -202,7 +258,8 @@ func (s *Service) Reopen(id string) (*Location, error) {
 		return nil, err
 	}
 	if loc.Meta.Status == schema.TaskActive {
-		return loc, nil
+		s.clearWarnings()
+		return loc, nil // idempotent: no note
 	}
 	if loc.Meta.Status != schema.TaskCompleted && loc.Meta.Status != schema.TaskCancelled {
 		return nil, schema.Conflict("invalid_transition", "only completed or cancelled tasks can be reopened", nil)
@@ -214,6 +271,15 @@ func (s *Service) Reopen(id string) (*Location, error) {
 	if err := WriteMeta(loc.AbsDir, loc.Meta); err != nil {
 		return nil, err
 	}
+	s.clearWarnings()
+	s.note(event.Draft{
+		Kind:    event.KindTaskReopened,
+		Actor:   event.ActorWorkspace,
+		Task:    id,
+		Subject: loc.RelDir,
+		Result:  "ok",
+		Changes: []string{"status=active"},
+	})
 	return loc, nil
 }
 
@@ -223,7 +289,8 @@ func (s *Service) Archive(id string) (*Location, error) {
 		return nil, err
 	}
 	if loc.Archived {
-		return loc, nil
+		s.clearWarnings()
+		return loc, nil // idempotent: no note
 	}
 	if err := archivePrecheck(s.WS.Root, loc); err != nil {
 		return nil, err
@@ -245,7 +312,8 @@ func (s *Service) Archive(id string) (*Location, error) {
 		return nil, err
 	}
 	if loc.Archived {
-		return loc, nil
+		s.clearWarnings()
+		return loc, nil // idempotent: no note
 	}
 	if err := archivePrecheck(s.WS.Root, loc); err != nil {
 		return nil, err
@@ -258,6 +326,15 @@ func (s *Service) Archive(id string) (*Location, error) {
 	loc.AbsDir = dest
 	loc.RelDir = root.Rel(s.WS.Root, dest)
 	loc.Archived = true
+	s.clearWarnings()
+	s.note(event.Draft{
+		Kind:    event.KindTaskArchived,
+		Actor:   event.ActorWorkspace,
+		Task:    id,
+		Subject: loc.RelDir,
+		Result:  "ok",
+		Changes: []string{"location=archive"},
+	})
 	return loc, nil
 }
 
@@ -301,7 +378,8 @@ func (s *Service) Restore(id string) (*Location, error) {
 		return nil, err
 	}
 	if !loc.Archived {
-		return loc, nil
+		s.clearWarnings()
+		return loc, nil // idempotent: no note
 	}
 	locks := []string{lock.TaskLock(s.WS.Root, id)}
 	if loc.Meta.Parent != "" {
@@ -319,7 +397,8 @@ func (s *Service) Restore(id string) (*Location, error) {
 		return nil, err
 	}
 	if !loc.Archived {
-		return loc, nil
+		s.clearWarnings()
+		return loc, nil // idempotent: no note
 	}
 	var dest string
 	if loc.Meta.Parent != "" {
@@ -343,6 +422,15 @@ func (s *Service) Restore(id string) (*Location, error) {
 	loc.AbsDir = dest
 	loc.RelDir = root.Rel(s.WS.Root, dest)
 	loc.Archived = false
+	s.clearWarnings()
+	s.note(event.Draft{
+		Kind:    event.KindTaskRestored,
+		Actor:   event.ActorWorkspace,
+		Task:    id,
+		Subject: loc.RelDir,
+		Result:  "ok",
+		Changes: []string{"location=work"},
+	})
 	return loc, nil
 }
 
@@ -372,13 +460,23 @@ func (s *Service) Link(id, project string) (*Location, error) {
 	}
 	for _, p := range loc.Meta.Projects {
 		if p == project {
-			return loc, nil
+			s.clearWarnings()
+			return loc, nil // idempotent: no note
 		}
 	}
 	loc.Meta.Projects = append(loc.Meta.Projects, project)
 	if err := WriteMeta(loc.AbsDir, loc.Meta); err != nil {
 		return nil, err
 	}
+	s.clearWarnings()
+	s.note(event.Draft{
+		Kind:    event.KindProjectLinked,
+		Actor:   event.ActorWorkspace,
+		Task:    id,
+		Subject: project,
+		Result:  "ok",
+		Changes: []string{"project=" + project},
+	})
 	return loc, nil
 }
 
@@ -399,16 +497,32 @@ func (s *Service) Unlink(id, project string) (*Location, error) {
 	if err != nil {
 		return nil, err
 	}
+	had := false
 	filtered := loc.Meta.Projects[:0]
 	for _, p := range loc.Meta.Projects {
 		if p != project {
 			filtered = append(filtered, p)
+		} else {
+			had = true
 		}
 	}
 	loc.Meta.Projects = filtered
+	if !had {
+		s.clearWarnings()
+		return loc, nil // idempotent: no note
+	}
 	if err := WriteMeta(loc.AbsDir, loc.Meta); err != nil {
 		return nil, err
 	}
+	s.clearWarnings()
+	s.note(event.Draft{
+		Kind:    event.KindProjectUnlinked,
+		Actor:   event.ActorWorkspace,
+		Task:    id,
+		Subject: project,
+		Result:  "ok",
+		Changes: []string{"project=" + project},
+	})
 	return loc, nil
 }
 
@@ -469,6 +583,15 @@ func (s *Service) Import(id, item string, move bool) (map[string]any, error) {
 			return map[string]any{"dest": root.Rel(s.WS.Root, dest), "moved": false}, schema.WrapChanged(schema.Operational("inbox_remove_failed", err.Error(), nil), true)
 		}
 	}
+	s.clearWarnings()
+	s.note(event.Draft{
+		Kind:    event.KindTaskImported,
+		Actor:   event.ActorWorkspace,
+		Task:    id,
+		Subject: root.Rel(s.WS.Root, dest),
+		Result:  "ok",
+		Changes: []string{"item=" + item, fmt.Sprintf("moved=%v", move)},
+	})
 	return map[string]any{
 		"task":  id,
 		"dest":  root.Rel(s.WS.Root, dest),
@@ -518,6 +641,10 @@ func (s *Service) Join(id, agentID, role string) (map[string]any, error) {
 		return nil, err
 	}
 	_ = tx.SetStage(s.WS.Root, rec, "agents_dir")
+	// Detect idempotent re-join (already joined, same role) before CreateNew mutates.
+	preExisting, preErr := agent.Read(loc.AbsDir, agentID)
+	alreadyJoinedSame := preErr == nil && preExisting.Status == schema.AgentJoined && preExisting.Role == role
+
 	m, err := agent.CreateNew(loc.AbsDir, agentID, role)
 	if err != nil {
 		// Drop incomplete agent dir so Rollback does not leave an untracked orphan.
@@ -528,6 +655,21 @@ func (s *Service) Join(id, agentID, role string) (map[string]any, error) {
 		return nil, err
 	}
 	_ = tx.Commit(s.WS.Root, rec)
+	s.clearWarnings()
+	if !alreadyJoinedSame {
+		s.note(event.Draft{
+			Kind:    event.KindAgentJoined,
+			Actor:   m.ID,
+			Role:    m.Role,
+			Task:    id,
+			Subject: root.Rel(s.WS.Root, agent.Dir(loc.AbsDir, m.ID)),
+			Result:  "ok",
+			Changes: []string{"status=joined"},
+			References: []string{
+				filepath.ToSlash(filepath.Join(root.Rel(s.WS.Root, agent.Dir(loc.AbsDir, m.ID)), schema.FileAgent)),
+			},
+		})
+	}
 	return map[string]any{
 		"task":   id,
 		"agent":  m.ID,
@@ -564,6 +706,7 @@ func (s *Service) Leave(id, agentID string, releaseUses bool) (map[string]any, e
 	}
 	now := time.Now().UTC()
 	var released []string
+	s.clearWarnings()
 	if agentHasBlockingUses(ag.Uses, now) {
 		if !releaseUses {
 			return nil, schema.Conflict("uses_active", "agent still holds resource uses; pass --release-uses or resource release", map[string]any{
@@ -573,15 +716,40 @@ func (s *Service) Leave(id, agentID string, releaseUses bool) (map[string]any, e
 		}
 		for _, u := range ag.Uses {
 			released = append(released, u.Path)
+			s.note(event.Draft{
+				Kind:    event.KindResourceReleased,
+				Actor:   agentID,
+				Role:    ag.Role,
+				Task:    id,
+				Subject: u.Path,
+				Result:  "ok",
+				Reason:  "leave --release-uses",
+				Changes: []string{"mode=" + u.Mode},
+				References: []string{
+					filepath.ToSlash(filepath.Join(root.Rel(s.WS.Root, agent.Dir(loc.AbsDir, agentID)), schema.FileAgent)),
+				},
+			})
 		}
 		ag.Uses = nil
 		if err := agent.Write(loc.AbsDir, ag); err != nil {
 			return nil, err
 		}
 	}
+	wasJoined := ag.Status == schema.AgentJoined
 	m, err := agent.Leave(loc.AbsDir, agentID)
 	if err != nil {
 		return nil, err
+	}
+	if wasJoined {
+		s.note(event.Draft{
+			Kind:    event.KindAgentLeft,
+			Actor:   m.ID,
+			Role:    m.Role,
+			Task:    id,
+			Subject: root.Rel(s.WS.Root, agent.Dir(loc.AbsDir, m.ID)),
+			Result:  "ok",
+			Changes: []string{"status=left"},
+		})
 	}
 	out := map[string]any{"task": id, "agent": m.ID, "status": m.Status}
 	if released != nil {
@@ -630,9 +798,28 @@ func (s *Service) RoleSet(id, agentID, role string) (map[string]any, error) {
 		return nil, err
 	}
 	defer multi.Release()
+	prev, err := agent.Read(loc.AbsDir, agentID)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, schema.Operational("agent_not_found", fmt.Sprintf("agent %q not found", agentID), nil)
+		}
+		return nil, err
+	}
 	m, err := agent.SetRole(loc.AbsDir, agentID, role)
 	if err != nil {
 		return nil, err
+	}
+	s.clearWarnings()
+	if prev.Role != m.Role {
+		s.note(event.Draft{
+			Kind:    event.KindAgentRoleSet,
+			Actor:   m.ID,
+			Role:    m.Role,
+			Task:    id,
+			Subject: m.ID,
+			Result:  "ok",
+			Changes: []string{"role=" + m.Role, "previous_role=" + prev.Role},
+		})
 	}
 	return map[string]any{"task": id, "agent": m.ID, "role": m.Role}, nil
 }

@@ -66,6 +66,10 @@ Membership is the set of `agent.toml` files — not an array inside `task.toml`.
 - Agent IDs unique within a task
 - Windows reserved names rejected; case-fold conflicts treated as conflicts
 
+## Event notes — `.layout/events/YYYY/MM/*.note`
+
+Append-only-by-create auxiliary history (schema_version 1). Fields: `id`, `at`, `kind`, `actor`, `result`, optional `role`/`task`/`subject`/`reason`/`changes`/`references`/`next`. Notes are not required for recover/check correctness. Usually unversioned with locks/transactions.
+
 ## Transactions — `.layout/transactions/*.json`
 
 Used for multi-object operations. `recover` commits or rolls back pending records using fixed rules.

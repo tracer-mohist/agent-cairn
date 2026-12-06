@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"agents-workspace/internal/agent"
+	"agents-workspace/internal/event"
 	"agents-workspace/internal/fsx"
 	"agents-workspace/internal/lock"
 	"agents-workspace/internal/root"
@@ -377,7 +378,19 @@ func Use(ws *root.Workspace, lp lock.Provider, taskID, agentID, path string, opt
 	if err := agent.Write(loc.AbsDir, ag); err != nil {
 		return nil, err
 	}
-	return map[string]any{
+	warns := event.TryEmit(ws.Root, lp, event.Draft{
+		Kind:    event.KindResourceClaimed,
+		Actor:   agentID,
+		Role:    ag.Role,
+		Task:    taskID,
+		Subject: rel,
+		Result:  "ok",
+		Changes: []string{"mode=" + opts.Mode, "expires_at=" + newUse.ExpiresAt},
+		References: []string{
+			filepath.ToSlash(filepath.Join(root.Rel(ws.Root, agent.Dir(loc.AbsDir, agentID)), schema.FileAgent)),
+		},
+	})
+	out := map[string]any{
 		"task":       taskID,
 		"agent":      agentID,
 		"path":       rel,
@@ -387,7 +400,8 @@ func Use(ws *root.Workspace, lp lock.Provider, taskID, agentID, path string, opt
 		"expires_at": newUse.ExpiresAt,
 		"state":      StateActive,
 		"replaced":   replaced,
-	}, nil
+	}
+	return event.WithWarnings(out, warns), nil
 }
 
 func lazyRewriteStates(uses []agent.Use, now time.Time) []agent.Use {
@@ -442,6 +456,7 @@ func Renew(ws *root.Workspace, lp lock.Provider, taskID, agentID, path string, o
 		return nil, schema.Operational("resource_not_held", fmt.Sprintf("no claim on %q", rel), map[string]any{"path": rel})
 	}
 	cur := ag.Uses[idx]
+	oldExp := cur.ExpiresAt
 	eff := EffectiveState(cur, now)
 	if eff == StateStale {
 		claims, err := ScanClaims(ws.Root, now)
@@ -460,7 +475,22 @@ func Renew(ws *root.Workspace, lp lock.Provider, taskID, agentID, path string, o
 	if err := agent.Write(loc.AbsDir, ag); err != nil {
 		return nil, err
 	}
-	return map[string]any{
+	var warns []string
+	if !event.ExpiryUnchanged(oldExp, cur.ExpiresAt) {
+		warns = event.TryEmit(ws.Root, lp, event.Draft{
+			Kind:    event.KindResourceRenewed,
+			Actor:   agentID,
+			Role:    ag.Role,
+			Task:    taskID,
+			Subject: rel,
+			Result:  "ok",
+			Changes: []string{"expires_at=" + cur.ExpiresAt, "renewed_at=" + cur.RenewedAt},
+			References: []string{
+				filepath.ToSlash(filepath.Join(root.Rel(ws.Root, agent.Dir(loc.AbsDir, agentID)), schema.FileAgent)),
+			},
+		})
+	}
+	out := map[string]any{
 		"task":       taskID,
 		"agent":      agentID,
 		"path":       rel,
@@ -468,7 +498,8 @@ func Renew(ws *root.Workspace, lp lock.Provider, taskID, agentID, path string, o
 		"expires_at": cur.ExpiresAt,
 		"renewed_at": cur.RenewedAt,
 		"state":      StateActive,
-	}, nil
+	}
+	return event.WithWarnings(out, warns), nil
 }
 
 // ReleaseOpts configures owner or force release.
@@ -538,17 +569,36 @@ func Release(ws *root.Workspace, lp lock.Provider, taskID, agentID, path string,
 	if idx < 0 {
 		return nil, schema.Operational("resource_not_held", fmt.Sprintf("no claim on %q", rel), map[string]any{"path": rel, "agent": targetAgent})
 	}
+	released := ag.Uses[idx]
 	ag.Uses = append(ag.Uses[:idx], ag.Uses[idx+1:]...)
 	if err := agent.Write(loc.AbsDir, ag); err != nil {
 		return nil, err
 	}
-	return map[string]any{
+	actor := opts.Actor
+	if actor == "" {
+		actor = targetAgent
+	}
+	warns := event.TryEmit(ws.Root, lp, event.Draft{
+		Kind:    event.KindResourceReleased,
+		Actor:   actor,
+		Role:    ag.Role,
+		Task:    taskID,
+		Subject: rel,
+		Result:  "ok",
+		Reason:  opts.Reason,
+		Changes: []string{"mode=" + released.Mode, fmt.Sprintf("forced=%v", opts.Force)},
+		References: []string{
+			filepath.ToSlash(filepath.Join(root.Rel(ws.Root, agent.Dir(loc.AbsDir, targetAgent)), schema.FileAgent)),
+		},
+	})
+	out := map[string]any{
 		"task":   taskID,
 		"agent":  targetAgent,
 		"path":   rel,
 		"forced": opts.Force,
 		"reason": opts.Reason,
-	}, nil
+	}
+	return event.WithWarnings(out, warns), nil
 }
 
 // ReleaseAll removes every use for the agent (used by leave --release-uses).

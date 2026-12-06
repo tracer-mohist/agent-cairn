@@ -1,11 +1,14 @@
 package recover
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"agents-workspace/internal/event"
 	"agents-workspace/internal/fsx"
+	"agents-workspace/internal/lock"
 	"agents-workspace/internal/root"
 	"agents-workspace/internal/schema"
 	"agents-workspace/internal/tx"
@@ -17,6 +20,7 @@ func Run(ws *root.Workspace, dryRun bool) (map[string]any, error) {
 		return nil, err
 	}
 	actions := []map[string]any{}
+	applied := 0
 	for _, rec := range pending {
 		action := map[string]any{
 			"id":    rec.ID,
@@ -34,13 +38,36 @@ func Run(ws *root.Workspace, dryRun bool) (map[string]any, error) {
 			action["decision"] = "stop_ambiguous"
 			action["note"] = "no safe automatic recovery rule"
 		}
+		if !dryRun && decisionApplied(action) {
+			applied++
+		}
 		actions = append(actions, action)
 	}
-	return map[string]any{
+	out := map[string]any{
 		"pending": len(pending),
 		"dry_run": dryRun,
 		"actions": actions,
-	}, nil
+	}
+	if applied > 0 && !dryRun {
+		warns := event.TryEmit(ws.Root, lock.NewProvider(), event.Draft{
+			Kind:    event.KindRecoverApplied,
+			Actor:   event.ActorWorkspace,
+			Result:  "ok",
+			Changes: []string{fmt.Sprintf("actions=%d", applied)},
+		})
+		out = event.WithWarnings(out, warns)
+	}
+	return out, nil
+}
+
+func decisionApplied(action map[string]any) bool {
+	d, _ := action["decision"].(string)
+	switch d {
+	case "commit", "rollback_remove_dir", "rollback_noop":
+		return true
+	default:
+		return false
+	}
 }
 
 func handleTaskCreate(ws *root.Workspace, rec *tx.Record, dryRun bool, action map[string]any) {
