@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"agents-workspace/internal/agent"
+	"agents-workspace/internal/event"
 	"agents-workspace/internal/fsx"
 	"agents-workspace/internal/lock"
 	"agents-workspace/internal/resource"
@@ -101,7 +102,17 @@ func Run(ws *root.Workspace, lp lock.Provider, taskID, agentID, artifact, dest s
 	_ = tx.Commit(ws.Root, rec)
 	data["ok"] = true
 	data["source_retained"] = true
-	return data, nil
+	warns := event.TryEmit(ws.Root, lp, event.Draft{
+		Kind:       event.KindPromotePublished,
+		Actor:      agentID,
+		Role:       ag.Role,
+		Task:       taskID,
+		Subject:    destRel,
+		Result:     "ok",
+		Changes:    []string{"source=" + srcRel},
+		References: []string{srcRel, destRel},
+	})
+	return event.WithWarnings(data, warns), nil
 }
 
 func resolveArtifact(wsRoot, artifactsRoot, artifact string) (abs, rel string, err error) {

@@ -49,7 +49,7 @@ Errors use stable `code`, human `message`, structured `details`, and `retryable`
 - `init [ROOT]` — creates missing tool dirs + `config.toml` only; **never** runs `git init` or writes `.gitignore`
 - `status`
 - `tree [PATH] [--depth N] [--limit N]`
-- `path <AREA>` — areas: `root`, `shared`, `projects`, `inbox`, `work`, `archive`, `task`, `input`, `output`, `children`, `agents`, `agent`, `scratch`, `artifacts` (no `repository`)
+- `path <AREA>` — areas: `root`, `shared`, `projects`, `inbox`, `work`, `archive`, `events`, `task`, `input`, `output`, `children`, `agents`, `agent`, `scratch`, `artifacts` (no `repository`)
 - `check [PATH]` — read-only integrity; does **not** inspect `.git`
 - `recover [--dry-run]`
 - `migrate [--dry-run]`
@@ -81,6 +81,13 @@ Errors use stable `code`, human `message`, structured `details`, and `retryable`
 - `resource release <PATH> --agent ID --force --reason TEXT` — cooperative force-release (any FS-capable caller; `--force` is a label, not a privilege system)
 
 Default lease TTL is 4h (max 72h). Expired claims become `stale` and no longer conflict; they still block `task leave` unless released or `--release-uses`. `promote` refuses destinations overlapping foreign active read or exclusive claims.
+
+### Event notes
+
+Auxiliary history under `.layout/events/YYYY/MM/event-NNN.note` (not a fourth source of truth). Lifecycle and resource mutations auto-emit notes; failures surface as `event_note_failed` warnings without rolling back the primary op. Idempotent no-ops and `--dry-run` do not emit.
+
+- `note list [--kind K] [--task ID] [--agent ID] [--limit N]` — read recent notes (newest first)
+- `note show <ID>` — show one note by id (`YYYYMM-NNNNN`)
 
 ### Material
 

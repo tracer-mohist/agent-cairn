@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"agents-workspace/internal/event"
 	"agents-workspace/internal/fsx"
 	"agents-workspace/internal/lock"
 	"agents-workspace/internal/root"
@@ -39,10 +40,18 @@ func Intake(ws *root.Workspace, source, asName string, lp lock.Provider) (map[st
 	if err := fsx.CopyTree(absSrc, dest); err != nil {
 		return nil, err
 	}
-	return map[string]any{
+	destRel := root.Rel(ws.Root, dest)
+	warns := event.TryEmit(ws.Root, lp, event.Draft{
+		Kind:    event.KindIntakeReceived,
+		Actor:   event.ActorWorkspace,
+		Subject: destRel,
+		Result:  "ok",
+		Changes: []string{"name=" + name},
+	})
+	return event.WithWarnings(map[string]any{
 		"source": absSrc,
-		"dest":   root.Rel(ws.Root, dest),
-	}, nil
+		"dest":   destRel,
+	}, warns), nil
 }
 
 func List(ws *root.Workspace) ([]map[string]any, error) {
@@ -96,5 +105,12 @@ func Discard(ws *root.Workspace, item string, lp lock.Provider) (map[string]any,
 	if err := os.RemoveAll(path); err != nil {
 		return nil, schema.Operational("discard_failed", err.Error(), nil)
 	}
-	return map[string]any{"discarded": item}, nil
+	warns := event.TryEmit(ws.Root, lp, event.Draft{
+		Kind:    event.KindInboxDiscarded,
+		Actor:   event.ActorWorkspace,
+		Subject: filepath.ToSlash(filepath.Join(schema.DirInbox, item)),
+		Result:  "ok",
+		Changes: []string{"item=" + item},
+	})
+	return event.WithWarnings(map[string]any{"discarded": item}, warns), nil
 }

@@ -43,6 +43,11 @@ func Resolve(ws *root.Workspace, area, taskID, agentID string) (map[string]any, 
 		data["path"] = schema.DirArchive
 		data["abs"] = filepath.Join(ws.Root, schema.DirArchive)
 		return data, nil
+	case "events":
+		rel := filepath.ToSlash(filepath.Join(schema.DirLayout, "events"))
+		data["path"] = rel
+		data["abs"] = filepath.Join(ws.Root, schema.DirLayout, "events")
+		return data, nil
 	case "task", "input", "output", "children", "agents":
 		if unknownTask {
 			data["path"] = "unknown"
@@ -102,7 +107,7 @@ func Resolve(ws *root.Workspace, area, taskID, agentID string) (map[string]any, 
 		return data, nil
 	default:
 		return nil, schema.Usage("unknown_area", fmt.Sprintf("unknown area %q", area), map[string]any{
-			"areas": []string{"root", "shared", "projects", "inbox", "work", "archive", "task", "input", "output", "children", "agents", "agent", "scratch", "artifacts"},
+			"areas": []string{"root", "shared", "projects", "inbox", "work", "archive", "events", "task", "input", "output", "children", "agents", "agent", "scratch", "artifacts"},
 		})
 	}
 }

@@ -9,6 +9,7 @@ import (
 
 	"agents-workspace/internal/agent"
 	"agents-workspace/internal/check"
+	"agents-workspace/internal/event"
 	"agents-workspace/internal/inbox"
 	"agents-workspace/internal/lock"
 	"agents-workspace/internal/migrate"
@@ -75,6 +76,8 @@ func Main(args []string) int {
 		return runPromote(g, rest)
 	case "resource":
 		return runResource(g, rest)
+	case "note":
+		return runNote(g, rest)
 	default:
 		p := output.New(g.JSON, cmd)
 		return p.Fail(schema.Usage("unknown_command", fmt.Sprintf("unknown command %q", cmd), nil), nil)
@@ -275,7 +278,7 @@ func runRecover(g *Global, args []string) int {
 	if err != nil {
 		return p.Fail(schema.AsError(err), nil)
 	}
-	return p.Success(data, nil)
+	return p.Success(data, event.TakeWarnings(data))
 }
 
 func runMigrate(g *Global, args []string) int {
@@ -405,7 +408,7 @@ func runTask(g *Global, args []string) int {
 		if err != nil {
 			return p.Fail(schema.AsError(err), nil)
 		}
-		return p.Success(map[string]any{"id": loc.ID, "path": loc.RelDir, "status": loc.Meta.Status, "parent": loc.Meta.Parent, "projects": loc.Meta.Projects}, nil)
+		return p.Success(map[string]any{"id": loc.ID, "path": loc.RelDir, "status": loc.Meta.Status, "parent": loc.Meta.Parent, "projects": loc.Meta.Projects}, svc.TakeWarnings())
 	case "list":
 		locs, err := task.Scan(ws.Root)
 		if err != nil {
@@ -454,7 +457,7 @@ func runTask(g *Global, args []string) int {
 		if err != nil {
 			return p.Fail(schema.AsError(err), nil)
 		}
-		return p.Success(data, nil)
+		return p.Success(data, svc.TakeWarnings())
 	case "leave":
 		id, agentID := "", g.Agent
 		releaseUses := false
@@ -476,7 +479,7 @@ func runTask(g *Global, args []string) int {
 		if err != nil {
 			return p.Fail(schema.AsError(err), nil)
 		}
-		return p.Success(data, nil)
+		return p.Success(data, svc.TakeWarnings())
 	case "role":
 		if len(rest) < 1 || rest[0] != "set" {
 			return p.Fail(schema.Usage("missing_subcommand", "usage: task role set <ID> --agent ID --role ROLE", nil), nil)
@@ -499,7 +502,7 @@ func runTask(g *Global, args []string) int {
 		if err != nil {
 			return p.Fail(schema.AsError(err), nil)
 		}
-		return p.Success(data, nil)
+		return p.Success(data, svc.TakeWarnings())
 	case "link", "unlink":
 		id, project := "", ""
 		for i := 0; i < len(rest); i++ {
@@ -524,7 +527,7 @@ func runTask(g *Global, args []string) int {
 		if err != nil {
 			return p.Fail(schema.AsError(err), nil)
 		}
-		return p.Success(map[string]any{"id": loc.ID, "projects": loc.Meta.Projects}, nil)
+		return p.Success(map[string]any{"id": loc.ID, "projects": loc.Meta.Projects}, svc.TakeWarnings())
 	case "import":
 		id, item := "", ""
 		move := false
@@ -545,7 +548,7 @@ func runTask(g *Global, args []string) int {
 		if err != nil {
 			return p.Fail(schema.AsError(err), data)
 		}
-		return p.Success(data, nil)
+		return p.Success(data, svc.TakeWarnings())
 	case "complete":
 		if len(rest) < 1 {
 			return p.Fail(schema.Usage("missing_id", "usage: task complete <ID>", nil), nil)
@@ -554,7 +557,7 @@ func runTask(g *Global, args []string) int {
 		if err != nil {
 			return p.Fail(schema.AsError(err), nil)
 		}
-		return p.Success(map[string]any{"id": loc.ID, "status": loc.Meta.Status}, nil)
+		return p.Success(map[string]any{"id": loc.ID, "status": loc.Meta.Status}, svc.TakeWarnings())
 	case "cancel":
 		id, reason := "", ""
 		for i := 0; i < len(rest); i++ {
@@ -573,7 +576,7 @@ func runTask(g *Global, args []string) int {
 		if err != nil {
 			return p.Fail(schema.AsError(err), nil)
 		}
-		return p.Success(map[string]any{"id": loc.ID, "status": loc.Meta.Status, "cancel_reason": loc.Meta.CancelReason}, nil)
+		return p.Success(map[string]any{"id": loc.ID, "status": loc.Meta.Status, "cancel_reason": loc.Meta.CancelReason}, svc.TakeWarnings())
 	case "reopen":
 		if len(rest) < 1 {
 			return p.Fail(schema.Usage("missing_id", "usage: task reopen <ID>", nil), nil)
@@ -582,7 +585,7 @@ func runTask(g *Global, args []string) int {
 		if err != nil {
 			return p.Fail(schema.AsError(err), nil)
 		}
-		return p.Success(map[string]any{"id": loc.ID, "status": loc.Meta.Status}, nil)
+		return p.Success(map[string]any{"id": loc.ID, "status": loc.Meta.Status}, svc.TakeWarnings())
 	case "archive":
 		if len(rest) < 1 {
 			return p.Fail(schema.Usage("missing_id", "usage: task archive <ID>", nil), nil)
@@ -591,7 +594,7 @@ func runTask(g *Global, args []string) int {
 		if err != nil {
 			return p.Fail(schema.AsError(err), nil)
 		}
-		return p.Success(map[string]any{"id": loc.ID, "path": loc.RelDir, "archived": loc.Archived, "status": loc.Meta.Status}, nil)
+		return p.Success(map[string]any{"id": loc.ID, "path": loc.RelDir, "archived": loc.Archived, "status": loc.Meta.Status}, svc.TakeWarnings())
 	case "restore":
 		if len(rest) < 1 {
 			return p.Fail(schema.Usage("missing_id", "usage: task restore <ID>", nil), nil)
@@ -600,7 +603,7 @@ func runTask(g *Global, args []string) int {
 		if err != nil {
 			return p.Fail(schema.AsError(err), nil)
 		}
-		return p.Success(map[string]any{"id": loc.ID, "path": loc.RelDir, "archived": loc.Archived, "status": loc.Meta.Status}, nil)
+		return p.Success(map[string]any{"id": loc.ID, "path": loc.RelDir, "archived": loc.Archived, "status": loc.Meta.Status}, svc.TakeWarnings())
 	default:
 		return p.Fail(schema.Usage("unknown_subcommand", "unknown task subcommand", nil), nil)
 	}
@@ -629,7 +632,7 @@ func runIntake(g *Global, args []string) int {
 	if err != nil {
 		return p.Fail(schema.AsError(err), nil)
 	}
-	return p.Success(data, nil)
+	return p.Success(data, event.TakeWarnings(data))
 }
 
 func runInbox(g *Global, args []string) int {
@@ -658,7 +661,7 @@ func runInbox(g *Global, args []string) int {
 		if err != nil {
 			return p.Fail(schema.AsError(err), nil)
 		}
-		return p.Success(data, nil)
+		return p.Success(data, event.TakeWarnings(data))
 	default:
 		return p.Fail(schema.Usage("unknown_subcommand", "usage: inbox list|discard", nil), nil)
 	}
@@ -723,7 +726,7 @@ func runResource(g *Global, args []string) int {
 		if err != nil {
 			return p.Fail(schema.AsError(err), nil)
 		}
-		return p.Success(data, nil)
+		return p.Success(data, event.TakeWarnings(data))
 	case "list":
 		f := resource.ListFilters{TaskID: g.Task, AgentID: g.Agent}
 		for i := 0; i < len(rest); i++ {
@@ -783,7 +786,7 @@ func runResource(g *Global, args []string) int {
 		if err != nil {
 			return p.Fail(schema.AsError(err), nil)
 		}
-		return p.Success(data, nil)
+		return p.Success(data, event.TakeWarnings(data))
 	case "release":
 		path, reason := "", ""
 		force := false
@@ -817,10 +820,101 @@ func runResource(g *Global, args []string) int {
 		if err != nil {
 			return p.Fail(schema.AsError(err), nil)
 		}
-		return p.Success(data, nil)
+		return p.Success(data, event.TakeWarnings(data))
 	default:
 		return p.Fail(schema.Usage("unknown_subcommand", "usage: resource use|list|renew|release", nil), nil)
 	}
+}
+
+func runNote(g *Global, args []string) int {
+	if len(args) == 0 {
+		p := output.New(g.JSON, "note")
+		return p.Fail(schema.Usage("missing_subcommand", "usage: note list|show", nil), nil)
+	}
+	sub := args[0]
+	rest := args[1:]
+	p := output.New(g.JSON, "note "+sub)
+	ws, serr := openWS(g, true)
+	if serr != nil {
+		return p.Fail(serr, nil)
+	}
+	switch sub {
+	case "list":
+		f := event.ListFilters{Task: g.Task, Actor: g.Agent}
+		for i := 0; i < len(rest); i++ {
+			switch {
+			case rest[i] == "--kind" && i+1 < len(rest):
+				i++
+				f.Kind = rest[i]
+			case strings.HasPrefix(rest[i], "--kind="):
+				f.Kind = strings.TrimPrefix(rest[i], "--kind=")
+			case rest[i] == "--task" && i+1 < len(rest):
+				i++
+				f.Task = rest[i]
+			case rest[i] == "--agent" && i+1 < len(rest):
+				i++
+				f.Actor = rest[i]
+			case rest[i] == "--limit" && i+1 < len(rest):
+				i++
+				f.Limit, _ = strconv.Atoi(rest[i])
+			case strings.HasPrefix(rest[i], "--limit="):
+				f.Limit, _ = strconv.Atoi(strings.TrimPrefix(rest[i], "--limit="))
+			}
+		}
+		notes, err := event.List(ws.Root, f)
+		if err != nil {
+			return p.Fail(schema.AsError(err), nil)
+		}
+		rows := make([]map[string]any, 0, len(notes))
+		for _, n := range notes {
+			rows = append(rows, noteToMap(n))
+		}
+		return p.Success(map[string]any{"notes": rows, "count": len(rows)}, nil)
+	case "show":
+		if len(rest) < 1 {
+			return p.Fail(schema.Usage("missing_id", "usage: note show <ID>", nil), nil)
+		}
+		n, err := event.Show(ws.Root, rest[0])
+		if err != nil {
+			return p.Fail(schema.AsError(err), nil)
+		}
+		return p.Success(noteToMap(n), nil)
+	default:
+		return p.Fail(schema.Usage("unknown_subcommand", "usage: note list|show", nil), nil)
+	}
+}
+
+func noteToMap(n event.Note) map[string]any {
+	m := map[string]any{
+		"schema_version": n.SchemaVersion,
+		"id":             n.ID,
+		"at":             n.At,
+		"kind":           n.Kind,
+		"actor":          n.Actor,
+		"result":         n.Result,
+	}
+	if n.Role != "" {
+		m["role"] = n.Role
+	}
+	if n.Task != "" {
+		m["task"] = n.Task
+	}
+	if n.Subject != "" {
+		m["subject"] = n.Subject
+	}
+	if n.Reason != "" {
+		m["reason"] = n.Reason
+	}
+	if len(n.Changes) > 0 {
+		m["changes"] = n.Changes
+	}
+	if len(n.References) > 0 {
+		m["references"] = n.References
+	}
+	if n.Next != "" {
+		m["next"] = n.Next
+	}
+	return m
 }
 
 func applyTTLFlags(opts *resource.UseOpts, ttlStr, untilStr string) error {
@@ -875,7 +969,7 @@ func runPromote(g *Global, args []string) int {
 	if err != nil {
 		return p.Fail(schema.AsError(err), data)
 	}
-	return p.Success(data, nil)
+	return p.Success(data, event.TakeWarnings(data))
 }
 
 func taskAgents(taskDir string) ([]map[string]any, error) {
@@ -927,7 +1021,7 @@ Workspace:
   init [ROOT]                 Initialize workspace (idempotent)
   status                      Show workspace and identity context
   tree [PATH] [--depth N]     Show directory tree
-  path <AREA>                 Resolve standard paths
+  path <AREA>                 Resolve standard paths (includes events)
   check [PATH]                Read-only structural check
   recover [--dry-run]         Recover incomplete CLI transactions
   migrate [--dry-run]         Schema migration contract
@@ -954,6 +1048,10 @@ Coordination:
   resource renew <PATH> [--ttl DUR|--until TIME]
   resource release <PATH> [--reason TEXT]
   resource release <PATH> --agent ID --force --reason TEXT
+
+Event notes (auxiliary history under .layout/events/):
+  note list [--kind K] [--task ID] [--agent ID] [--limit N]
+  note show <ID>
 
 Material:
   intake <SOURCE> [--as NAME]

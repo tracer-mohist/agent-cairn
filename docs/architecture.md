@@ -10,6 +10,7 @@
 | Identity and relationships | `task.toml`, `agent.toml` (+ optional `[[uses]]`), `.layout/config.toml` |
 | Project internals | Untouched; projects keep native structure |
 | Cross-boundary safety | CLI operations (locks, containment, no silent overwrite, cooperative resource conflict checks) |
+| Meaningful history (auxiliary) | `.layout/events/*.note` (auto-emitted; not required for correctness) |
 
 ## Entities
 
@@ -45,7 +46,7 @@ There is no global database or static directory index. Task lookup scans `task.t
 Users *may* optionally put Git at the workspace root or under subsets. Guidance only (CLI does not install it):
 
 - **Often version (control plane):** `.layout/config.toml`, `.layout/patterns/`, `AGENTS.md`, selected `shared/` knowledge
-- **Never version by contract (runtime):** `.layout/locks/`, `.layout/transactions/`, typically `work/`, `inbox/`, `archive/`, live agent `scratch/` / `artifacts/`
+- **Never version by contract (runtime):** `.layout/locks/`, `.layout/transactions/`, `.layout/events/`, typically `work/`, `inbox/`, `archive/`, live agent `scratch/` / `artifacts/`
 - **Independently version:** each `projects/<name>/` as its own repo when desired
 
 Sample ignore guidance (copy manually if you choose to version the root):
@@ -53,6 +54,7 @@ Sample ignore guidance (copy manually if you choose to version the root):
 ```gitignore
 .layout/locks/
 .layout/transactions/
+.layout/events/
 work/
 inbox/
 archive/

@@ -128,6 +128,14 @@ func Init(root string) (*Workspace, bool, error) {
 			created = true
 		}
 	}
+	// Event notes control-plane dir (auxiliary history; empty until first emit).
+	eventsDir := filepath.Join(abs, schema.DirLayout, "events")
+	if !fsx.Exists(eventsDir) {
+		if err := fsx.EnsureDir(eventsDir, 0o755); err != nil {
+			return nil, created, err
+		}
+		created = true
+	}
 	agentsMD := filepath.Join(abs, schema.FileAgentsMD)
 	if !fsx.Exists(agentsMD) {
 		content := "# AGENTS.md\n\nShared instructions for agents using this workspace.\n\nUse `agents-workspace` to manage tasks, agents, and material flow.\n"
