@@ -81,17 +81,31 @@ Do **not** create release tags from routine development agents. Version string: 
 
 ### Repository settings (maintainers)
 
-These are forge settings (not enforced by files in this tree). Agents without
-`administration` scope cannot apply them; a repo owner should:
+These are forge settings (not enforced by files in this tree) and need a token
+with repository administration rights. They are applied as follows:
 
-1. Add a **branch ruleset** for `main` that requires a pull request, requires
-   status checks `verify-ci (linux)` and `verify (windows)`, and blocks force
-   pushes and branch deletion (issue #18).
-2. Optionally add a **tag ruleset** for `v*` so only maintainers create release tags.
-3. Enable **Dependabot alerts** and **Dependabot security updates** under Code
-   security. Version-update PRs are configured in `.github/dependabot.yml`.
-4. Optionally require Actions to be pinned to full-length commit SHAs (workflows
-   in this repo already pin SHAs).
+- **Branch ruleset `main`** (targets the default branch, enforcement `active`):
+  - `deletion` and `non_fast_forward`: `main` cannot be deleted or force-pushed.
+  - `pull_request`: changes reach `main` only through a pull request. Required
+    approving reviews are `0` because the project has a single maintainer, who
+    cannot approve their own PR; merge methods are not restricted (squash is the
+    preferred method, see [CONTRIBUTING.md](../CONTRIBUTING.md#pull-requests)).
+  - `required_status_checks`: `verify-ci (linux)` and `verify (windows)`, bound
+    to the GitHub Actions app so another status source cannot satisfy them.
+    "Require branches to be up to date" is off so several Dependabot PRs can
+    merge without rebasing each other.
+  - Bypass: the repository **admin** role, mode `always`, so the owner can push
+    directly in an emergency. Everyone else, including agent tokens without admin
+    rights, is bound by the rules.
+- `govulncheck` is intentionally **not** a required check: advisories are published
+  independently of any PR and would block unrelated merges. It runs weekly
+  (`govulncheck.yml`) and Dependabot alerts cover the same ground.
+- **No `v*` tag ruleset.** With a single maintainer it adds little; revisit if
+  more people get write access.
+- **Code security**: Dependabot alerts and Dependabot security updates are
+  enabled. Version-update PRs are configured in `.github/dependabot.yml`.
+- Optionally require Actions to be pinned to full-length commit SHAs (workflows
+  in this repo already pin SHAs).
 
 ## Collaboration (Issues / PRs / commits)
 
