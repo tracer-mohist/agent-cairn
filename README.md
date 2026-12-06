@@ -18,6 +18,15 @@ go build -o agents-workspace ./cmd/agents-workspace
 
 Requires Go 1.27+ (see `go.mod` toolchain).
 
+Release binaries on GitHub Releases include `SHA256SUMS` and Sigstore build
+attestations. After downloading an asset:
+
+```bash
+gh attestation verify ./agents-workspace_1.0.1_linux_amd64 \
+  --repo tracer-mohist/agent-cairn
+sha256sum -c SHA256SUMS --ignore-missing
+```
+
 ## Quick start
 
 ```bash

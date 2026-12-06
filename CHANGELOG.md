@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Dependabot for `gomod` and `github-actions` (weekly).
+- Scheduled / path-triggered `govulncheck` workflow and `make govulncheck`
+  (pinned via Go `tool` in `go.mod`).
+- Release build provenance attestations; release job split into read-only
+  build and least-privilege publish; refuse tags not reachable from `main`.
+
+### Changed
+
+- CI/CD workflows: explicit read permissions, concurrency, job timeouts,
+  `persist-credentials: false`, and actions pinned to full commit SHAs.
+
 ## [1.0.1] - 2026-12-06
 
 ### Changed

@@ -36,6 +36,7 @@ make verify-ci   # CI gate: verify + test-race
 | `make test-race` | `go test -race ./...` |
 | `make build` | `bin/agents-workspace` |
 | `make release-build` | Cross-compile into `dist/` + `SHA256SUMS` |
+| `make govulncheck` | Pinned `govulncheck ./...` |
 | `make hooks-install` | `git config core.hooksPath .githooks` |
 | `make hooks-uninstall` | Unset hooks path |
 
@@ -65,17 +66,32 @@ Complex gate and release logic lives in shell scripts (each starts with `set -eu
 
 | Directory | Role |
 |-----------|------|
-| `scripts/continuous-integration/` | `fmt`, `fmt-check`, `lint`, `test`, `test-race`, `build`, `verify`, `verify-ci`, Windows CRLF hygiene |
-| `scripts/continuous-delivery/` | `release-build` (cross-compile + `SHA256SUMS`) |
+| `scripts/continuous-integration/` | `fmt`, `fmt-check`, `lint`, `test`, `test-race`, `build`, `verify`, `verify-ci`, `govulncheck`, Windows CRLF hygiene |
+| `scripts/continuous-delivery/` | `release-build` (cross-compile + `SHA256SUMS`), `require-tag-on-main` |
 
 `scripts/file-history/` is a separate engineering utility (see below), not a CI gate.
 
 ## CI / CD
 
-- **CI** (`.github/workflows/ci.yml`): on push/PR to `main` — Linux `make verify-ci`; Windows runs `scripts/continuous-integration/windows-crlf-hygiene.sh` then `fmt-check` + `lint` + `test` + `build`
-- **CD** (`.github/workflows/release.yml`): on annotated tag `v*` — `verify-ci` then `release-build`, upload `dist/` artifacts, and publish a GitHub Release with those files
+- **CI** (`.github/workflows/ci.yml`): on push/PR to `main` — Linux `make verify-ci`; Windows runs `scripts/continuous-integration/windows-crlf-hygiene.sh` then `fmt-check` + `lint` + `test` + `build`. Explicit `permissions: contents: read`, concurrency cancel-in-progress, job timeouts, and `persist-credentials: false` on checkout. Actions are pinned to full commit SHAs.
+- **govulncheck** (`.github/workflows/govulncheck.yml`): weekly schedule + path filters; runs `make govulncheck` (pinned `golang.org/x/vuln` via the `tool` directive in `go.mod`).
+- **CD** (`.github/workflows/release.yml`): on annotated tag `v*` — read-only `build` job (`require-tag-on-main`, `verify-ci`, `release-build`, upload `dist/` artifact), then least-privilege `publish` job (attestations + GitHub Release). Write permissions are only on `publish`.
 
 Do **not** create release tags from routine development agents. Version string: update `internal/cli.Version` in the same change set that cuts a release tag.
+
+### Repository settings (maintainers)
+
+These are forge settings (not enforced by files in this tree). Agents without
+`administration` scope cannot apply them; a repo owner should:
+
+1. Add a **branch ruleset** for `main` that requires a pull request, requires
+   status checks `verify-ci (linux)` and `verify (windows)`, and blocks force
+   pushes and branch deletion (issue #18).
+2. Optionally add a **tag ruleset** for `v*` so only maintainers create release tags.
+3. Enable **Dependabot alerts** and **Dependabot security updates** under Code
+   security. Version-update PRs are configured in `.github/dependabot.yml`.
+4. Optionally require Actions to be pinned to full-length commit SHAs (workflows
+   in this repo already pin SHAs).
 
 ## Versioning and releases
 
@@ -83,7 +99,7 @@ This project uses [Semantic Versioning](https://semver.org/) with annotated Git 
 
 | Rule | Detail |
 |------|--------|
-| Tags | Push an annotated `v*` tag on a commit that already passed CI on `main`. That triggers `.github/workflows/release.yml` (`make verify-ci` then `make release-build VERSION=<tag>` via `scripts/continuous-delivery/`). |
+| Tags | Push an annotated `v*` tag on a commit that already passed CI on `main`. That triggers `.github/workflows/release.yml` (tag must be reachable from `origin/main`; then `make release-build VERSION=<tag>`). |
 | Changelog | Record user-visible changes in [CHANGELOG.md](../CHANGELOG.md) ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/)). Move items from **Unreleased** into a dated section when cutting a tag. |
 | CLI string | Keep `internal/cli.Version` aligned with the tag you are cutting (without inventing prior tags). |
 | First tag | **Done:** `v1.0.0` (2026-12-06). Do not fabricate prior release sections; later cuts move Unreleased items into a dated section for that tag. |

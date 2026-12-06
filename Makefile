@@ -20,7 +20,7 @@ CI_SCRIPTS := ./scripts/continuous-integration
 CD_SCRIPTS := ./scripts/continuous-delivery
 
 .PHONY: help fmt fmt-check lint test test-race build verify verify-ci \
-	hooks-install hooks-uninstall release-build
+	govulncheck hooks-install hooks-uninstall release-build
 
 # Getting started
 # ---------------
@@ -57,6 +57,9 @@ verify: ## local gate: fmt-check + lint + test + build
 
 verify-ci: ## CI gate: verify + test-race
 	@GO=$(GO) BIN_DIR=$(BIN_DIR) BINARY=$(BINARY) MODULE=$(MODULE) $(CI_SCRIPTS)/verify-ci.sh
+
+govulncheck: ## run pinned govulncheck ./...
+	@GO=$(GO) $(CI_SCRIPTS)/govulncheck.sh
 
 # Hooks
 # -----
