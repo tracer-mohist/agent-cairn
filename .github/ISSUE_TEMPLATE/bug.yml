@@ -1,6 +1,6 @@
 name: Bug
 description: Report incorrect behavior relative to an expected state
-title: "[Bug] "
+title: "[bug] "
 body:
   - type: markdown
     attributes:

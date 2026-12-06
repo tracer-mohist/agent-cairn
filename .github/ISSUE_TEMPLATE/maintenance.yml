@@ -1,6 +1,6 @@
 name: Maintenance
 description: Propose upkeep, chore, or non-functional engineering condition
-title: "[Maintenance] "
+title: "[maintenance] "
 body:
   - type: markdown
     attributes:

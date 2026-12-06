@@ -1,6 +1,6 @@
 name: Feature
 description: Propose a new capability or behavior (problem space only)
-title: "[Feature] "
+title: "[feature] "
 body:
   - type: markdown
     attributes:
