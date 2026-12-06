@@ -75,6 +75,20 @@ Do **not** create release tags from routine development agents. Version string: 
 | `schema_too_new` / migrate | See [limitations](limitations.md); v1 has no historical migrator |
 | Race flake | Re-run; if persistent, fix the data race — do not drop `test-race` from CI |
 
+## Development utilities
+
+### `scripts/file-history`
+
+Read-only engineering helper (not part of the `agents-workspace` product binary). Reconstructs a file’s Git history as a typed relationship graph. Collaboration-platform enrichment is staged; use `--git-only` for the Git milestone.
+
+```bash
+go run ./scripts/file-history --git-only <PATH>
+go run ./scripts/file-history --git-only --json <PATH>
+go test ./scripts/file-history/...
+```
+
+Public contracts live in `scripts/file-history/types.go` (`schema_version`, nodes, edges, evidence, completeness). Detailed usage lands with the integration milestone; do not invent in-repo ADR/decision logs for this tool.
+
 ## Layout reminder
 
 Product workspace layout (`work/`, `inbox/`, `.layout/locks`, …) is managed by the CLI at runtime. Engineering files (`Makefile`, `.githooks`, workflows) belong only to **this** git repository.
