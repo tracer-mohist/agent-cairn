@@ -4,10 +4,12 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"agents-workspace/internal/agent"
 	"agents-workspace/internal/fsx"
 	"agents-workspace/internal/lock"
+	"agents-workspace/internal/resource"
 	"agents-workspace/internal/root"
 	"agents-workspace/internal/schema"
 	"agents-workspace/internal/task"
@@ -51,6 +53,9 @@ func Run(ws *root.Workspace, lp lock.Provider, taskID, agentID, artifact, dest s
 		"dest":    destRel,
 		"dry_run": dryRun,
 	}
+	if err := resource.CheckPromoteDest(ws.Root, destRel, taskID, agentID, time.Now().UTC()); err != nil {
+		return data, err
+	}
 	if dryRun {
 		if fsx.Exists(destAbs) {
 			return data, schema.Conflict("destination_exists", "destination already exists", map[string]any{"path": destRel})
@@ -64,12 +69,16 @@ func Run(ws *root.Workspace, lp lock.Provider, taskID, agentID, artifact, dest s
 		lock.TaskLock(ws.Root, taskID),
 		lock.AgentLock(ws.Root, taskID, agentID),
 		lock.PathLock(ws.Root, destRel),
+		resource.DeclarationsLock(ws.Root),
 	); err != nil {
 		return nil, err
 	}
 	defer multi.Release()
 
 	// Re-validate under lock
+	if err := resource.CheckPromoteDest(ws.Root, destRel, taskID, agentID, time.Now().UTC()); err != nil {
+		return data, err
+	}
 	if !fsx.Exists(srcAbs) {
 		return nil, schema.Operational("source_missing", "artifact disappeared before promote", nil)
 	}

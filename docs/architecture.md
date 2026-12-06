@@ -7,9 +7,9 @@
 | Concern | Authority |
 |---------|-----------|
 | Physical layout | Directories under the workspace root |
-| Identity and relationships | `task.toml`, `agent.toml`, `.layout/config.toml` |
+| Identity and relationships | `task.toml`, `agent.toml` (+ optional `[[uses]]`), `.layout/config.toml` |
 | Project internals | Untouched; projects keep native structure |
-| Cross-boundary safety | CLI operations (locks, containment, no silent overwrite) |
+| Cross-boundary safety | CLI operations (locks, containment, no silent overwrite, cooperative resource conflict checks) |
 
 ## Entities
 
@@ -80,9 +80,10 @@ workspace/                 # NOT required to be a git root
 ```text
 init → discover (status/path/tree)
     → create task / join agents / import materials
+    → resource use/renew/release (cooperative path leases on agent.toml)
     → work in scratch; candidates in artifacts
-    → promote to output/shared/projects
-    → leave → complete|cancel → archive ↔ restore → reopen
+    → promote to output/shared/projects (respects active foreign claims)
+    → leave [--release-uses] → complete|cancel → archive ↔ restore → reopen
     → check / recover / migrate
 ```
 

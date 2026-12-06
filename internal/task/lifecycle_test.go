@@ -40,7 +40,7 @@ func TestLifecycleHappyPath(t *testing.T) {
 	if _, err := svc.Complete("T-001"); err == nil {
 		t.Fatal("expected agents_joined conflict")
 	}
-	if _, err := svc.Leave("T-001", "impl"); err != nil {
+	if _, err := svc.Leave("T-001", "impl", false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := svc.Complete("T-001"); err != nil {
