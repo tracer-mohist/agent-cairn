@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Build and develop against Go **1.27** (`go 1.27.0` / `toolchain go1.27.4` in
+  `go.mod`). CI and release install Go via `go-version-file: go.mod`.
+- Pin `golangci-lint` **v2.15.0** (`github.com/golangci/golangci-lint/v2`) and
+  migrate `.golangci.yml` to the v2 schema (`default: none` + curated enable).
+- Bump direct modules: `pelletier/go-toml/v2` to v2.4.3, `golang.org/x/sys` to
+  v0.50.0.
+- `internal/cli.Version` is now `1.0.1` (patch for the toolchain rebuild).
+
+### Security
+
+- Rebuild on a supported Go toolchain so reachable Go standard-library
+  advisories reported against go1.22.x are cleared (`govulncheck ./...` clean
+  on go1.27.4). See issue #16.
+
+### Fixed
+
+- `SECURITY.md` supported-versions text now reflects that SemVer tags exist
+  (starting at `v1.0.0`).
+
 ## [1.0.0] - 2026-12-06
 
 ### Fixed

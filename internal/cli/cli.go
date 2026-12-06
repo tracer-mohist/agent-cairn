@@ -25,7 +25,7 @@ import (
 	"github.com/tracer-mohist/agent-cairn/internal/tree"
 )
 
-const Version = "1.0.0"
+const Version = "1.0.1"
 
 type Global struct {
 	Root  string

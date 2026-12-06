@@ -7,8 +7,8 @@ default branch (`main`). Once annotated SemVer tags exist, only the latest
 released `vMAJOR.MINOR.PATCH` line is considered supported unless a note in
 [CHANGELOG.md](CHANGELOG.md) says otherwise.
 
-There is **no published release tag yet**. Treat `main` as the security target
-until the first tag lands.
+Published releases start at `v1.0.0`. Prefer the latest tagged release for
+binaries; security fixes land on `main` and ship in the next patch tag.
 
 ## Reporting a vulnerability
 

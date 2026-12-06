@@ -16,7 +16,7 @@ make build   # → bin/agents-workspace
 go build -o agents-workspace ./cmd/agents-workspace
 ```
 
-Requires Go 1.22+.
+Requires Go 1.27+ (see `go.mod` toolchain).
 
 ## Quick start
 
