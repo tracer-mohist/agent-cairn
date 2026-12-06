@@ -1,12 +1,16 @@
-# Tag-triggered cross-compile. Does not create tags — push an annotated v* tag to run.
-# Artifacts are uploaded for download; attaching to a forge Release is optional/forge-specific.
-# Gate and build logic live under scripts/; this workflow only invokes Make.
+# Tag-triggered cross-compile and GitHub Release.
+# Does not create tags — push an annotated v* tag to run.
+# Gate and build logic live under scripts/; this workflow only invokes Make,
+# then attaches dist/ to a forge Release.
 name: release
 
 on:
   push:
     tags:
       - "v*"
+
+permissions:
+  contents: write
 
 jobs:
   release:
@@ -29,3 +33,9 @@ jobs:
         with:
           name: agents-workspace-${{ github.ref_name }}
           path: dist/
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          fail_on_unmatched_files: true
+          generate_release_notes: true

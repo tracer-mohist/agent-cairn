@@ -89,8 +89,8 @@ Security vulnerabilities: see [SECURITY.md](SECURITY.md) (private report only).
   `vMAJOR.MINOR.PATCH`. Policy detail:
   [docs/development.md](docs/development.md#versioning-and-releases).
 
-Do not invent release history. Until the first annotated tag exists, keep
-entries under **Unreleased**.
+Do not invent release history. Record user-visible work under **Unreleased**,
+then move those items into a dated section when cutting a tag.
 
 ## License
 
