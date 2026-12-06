@@ -89,6 +89,13 @@ func Run(ws *root.Workspace, rel string) (map[string]any, error) {
 			issues = append(issues, Issue{Severity: "error", Code: "missing_parent", Message: "parent task missing", Path: loc.RelDir})
 		}
 	}
+	for _, cycle := range task.ParentCycles(locs) {
+		issues = append(issues, Issue{
+			Severity: "error",
+			Code:     "parent_cycle",
+			Message:  "task parent pointer cycle: " + strings.Join(cycle, " -> "),
+		})
+	}
 
 	if rel != "" && rel != "." {
 		abs, _, err := fsx.ResolveUnder(ws.Root, rel)

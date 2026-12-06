@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"agents-workspace/internal/fsx"
@@ -151,15 +152,97 @@ func AllDescendants(wsRoot, parentID string) ([]Location, error) {
 		}
 	}
 	var out []Location
-	var walk func(string)
-	walk = func(id string) {
+	visiting := map[string]bool{}
+	visited := map[string]bool{}
+	var walk func(string) error
+	walk = func(id string) error {
+		if visiting[id] {
+			return schema.Conflict("parent_cycle", "task parent pointer cycle detected", map[string]any{"id": id})
+		}
+		if visited[id] {
+			return nil
+		}
+		visiting[id] = true
 		for _, c := range byParent[id] {
 			out = append(out, c)
-			walk(c.ID)
+			if err := walk(c.ID); err != nil {
+				return err
+			}
+		}
+		visiting[id] = false
+		visited[id] = true
+		return nil
+	}
+	if err := walk(parentID); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ParentCycles reports distinct parent-pointer cycles among scanned tasks.
+// Each cycle is a slice of task IDs in walk order (first ID repeated at the end).
+func ParentCycles(locs []Location) [][]string {
+	parentOf := map[string]string{}
+	for _, loc := range locs {
+		if loc.Meta.Parent != "" {
+			parentOf[loc.ID] = loc.Meta.Parent
 		}
 	}
-	walk(parentID)
-	return out, nil
+	var cycles [][]string
+	seenCycle := map[string]bool{}
+	color := map[string]int{} // 0=unseen, 1=visiting, 2=done
+	var stack []string
+	var dfs func(string)
+	dfs = func(id string) {
+		color[id] = 1
+		stack = append(stack, id)
+		if p, ok := parentOf[id]; ok {
+			switch color[p] {
+			case 0:
+				dfs(p)
+			case 1:
+				// Cycle: extract from first occurrence of p on stack.
+				start := 0
+				for i, sid := range stack {
+					if sid == p {
+						start = i
+						break
+					}
+				}
+				cycle := append([]string{}, stack[start:]...)
+				cycle = append(cycle, p)
+				key := cycleKey(cycle)
+				if !seenCycle[key] {
+					seenCycle[key] = true
+					cycles = append(cycles, cycle)
+				}
+			}
+		}
+		stack = stack[:len(stack)-1]
+		color[id] = 2
+	}
+	for _, loc := range locs {
+		if color[loc.ID] == 0 {
+			dfs(loc.ID)
+		}
+	}
+	return cycles
+}
+
+func cycleKey(cycle []string) string {
+	if len(cycle) < 2 {
+		return ""
+	}
+	// Normalize by rotating to lexicographically smallest ID (excluding repeated tail).
+	body := cycle[:len(cycle)-1]
+	minIdx := 0
+	for i := 1; i < len(body); i++ {
+		if body[i] < body[minIdx] {
+			minIdx = i
+		}
+	}
+	norm := append(append([]string{}, body[minIdx:]...), body[:minIdx]...)
+	return strings.Join(norm, "\x00")
 }
 
 func TouchUpdated(m *Meta) {

@@ -26,6 +26,8 @@ func Run(ws *root.Workspace, dryRun bool) (map[string]any, error) {
 		switch rec.Op {
 		case "task_create":
 			handleTaskCreate(ws, rec, dryRun, action)
+		case "agent_join":
+			handleAgentJoin(ws, rec, dryRun, action)
 		case "promote":
 			handlePromote(ws, rec, dryRun, action)
 		default:
@@ -58,6 +60,47 @@ func handleTaskCreate(ws *root.Workspace, rec *tx.Record, dryRun bool, action ma
 		return
 	}
 	meta := filepath.Join(abs, schema.FileTask)
+	if fsx.Exists(abs) && !fsx.Exists(meta) {
+		action["decision"] = "rollback_remove_dir"
+		action["dest"] = rel
+		if !dryRun {
+			_ = os.RemoveAll(abs)
+			_ = tx.Rollback(ws.Root, rec)
+		}
+		return
+	}
+	if fsx.Exists(meta) {
+		action["decision"] = "commit"
+		action["dest"] = rel
+		if !dryRun {
+			_ = tx.Commit(ws.Root, rec)
+		}
+		return
+	}
+	action["decision"] = "rollback_noop"
+	action["dest"] = rel
+	if !dryRun {
+		_ = tx.Rollback(ws.Root, rec)
+	}
+}
+
+func handleAgentJoin(ws *root.Workspace, rec *tx.Record, dryRun bool, action map[string]any) {
+	dest, _ := rec.Payload["dest"].(string)
+	if dest == "" {
+		action["decision"] = "rollback_noop"
+		if !dryRun {
+			_ = tx.Rollback(ws.Root, rec)
+		}
+		return
+	}
+	abs, rel, err := resolveInsideWorkspace(ws.Root, dest)
+	if err != nil {
+		action["decision"] = "stop_ambiguous"
+		action["note"] = "agent dest escapes workspace; refusing automatic delete"
+		action["dest"] = dest
+		return
+	}
+	meta := filepath.Join(abs, schema.FileAgent)
 	if fsx.Exists(abs) && !fsx.Exists(meta) {
 		action["decision"] = "rollback_remove_dir"
 		action["dest"] = rel

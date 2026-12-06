@@ -9,6 +9,44 @@ import (
 	"agents-workspace/internal/root"
 )
 
+func TestCheckReportsParentCycle(t *testing.T) {
+	dir := t.TempDir()
+	ws, _, err := root.Init(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"A", "B"} {
+		d := filepath.Join(dir, "work", id)
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	parent := map[string]string{"A": "B", "B": "A"}
+	for id, p := range parent {
+		body := "schema_version = 1\nid = \"" + id + "\"\nstatus = \"active\"\nparent = \"" + p + "\"\nprojects = []\ncreated_at = \"t\"\nupdated_at = \"t\"\n"
+		if err := os.WriteFile(filepath.Join(dir, "work", id, "task.toml"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	data, err := check.Run(ws, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data["ok"].(bool) {
+		t.Fatal("expected check failure for parent cycle")
+	}
+	found := false
+	for _, raw := range data["issues"].([]check.Issue) {
+		if raw.Code == "parent_cycle" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("issues=%v missing parent_cycle", data["issues"])
+	}
+}
+
 func TestCheckReportsCorruptTaskTOML(t *testing.T) {
 	dir := t.TempDir()
 	ws, _, err := root.Init(dir)

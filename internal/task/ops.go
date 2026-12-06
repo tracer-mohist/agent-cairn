@@ -218,12 +218,49 @@ func (s *Service) Archive(id string) (*Location, error) {
 	if loc.Archived {
 		return loc, nil
 	}
-	if loc.Meta.Status != schema.TaskCompleted && loc.Meta.Status != schema.TaskCancelled {
-		return nil, schema.Conflict("not_finished", "only completed or cancelled tasks can be archived", map[string]any{"status": loc.Meta.Status})
+	if err := archivePrecheck(s.WS.Root, loc); err != nil {
+		return nil, err
 	}
-	desc, err := AllDescendants(s.WS.Root, id)
+
+	locks := []string{lock.TaskLock(s.WS.Root, id)}
+	if loc.Meta.Parent != "" {
+		locks = append(locks, lock.TaskLock(s.WS.Root, loc.Meta.Parent))
+	}
+	multi := lock.NewMulti(s.Lock)
+	if err := multi.AcquireAll(locks...); err != nil {
+		return nil, err
+	}
+	defer multi.Release()
+
+	// Re-read under lock: location/status/nesting may have changed (M2).
+	loc, err = Find(s.WS.Root, id)
 	if err != nil {
 		return nil, err
+	}
+	if loc.Archived {
+		return loc, nil
+	}
+	if err := archivePrecheck(s.WS.Root, loc); err != nil {
+		return nil, err
+	}
+
+	dest := filepath.Join(s.WS.Root, schema.DirArchive, id)
+	if err := fsx.RenameNoReplace(loc.AbsDir, dest); err != nil {
+		return nil, err
+	}
+	loc.AbsDir = dest
+	loc.RelDir = root.Rel(s.WS.Root, dest)
+	loc.Archived = true
+	return loc, nil
+}
+
+func archivePrecheck(wsRoot string, loc *Location) error {
+	if loc.Meta.Status != schema.TaskCompleted && loc.Meta.Status != schema.TaskCancelled {
+		return schema.Conflict("not_finished", "only completed or cancelled tasks can be archived", map[string]any{"status": loc.Meta.Status})
+	}
+	desc, err := AllDescendants(wsRoot, loc.ID)
+	if err != nil {
+		return err
 	}
 	var active []string
 	var nested []string
@@ -238,30 +275,12 @@ func (s *Service) Archive(id string) (*Location, error) {
 		nested = append(nested, d.ID)
 	}
 	if len(active) > 0 {
-		return nil, schema.Conflict("active_descendants", "archive descendants first or finish them", map[string]any{"active": active})
+		return schema.Conflict("active_descendants", "archive descendants first or finish them", map[string]any{"active": active})
 	}
 	if len(nested) > 0 {
-		return nil, schema.Conflict("nested_descendants", "archive or move nested descendants before archiving parent (keeps archive/<id>/ flat)", map[string]any{"descendants": nested})
+		return schema.Conflict("nested_descendants", "archive or move nested descendants before archiving parent (keeps archive/<id>/ flat)", map[string]any{"descendants": nested})
 	}
-
-	locks := []string{lock.TaskLock(s.WS.Root, id)}
-	if loc.Meta.Parent != "" {
-		locks = append(locks, lock.TaskLock(s.WS.Root, loc.Meta.Parent))
-	}
-	multi := lock.NewMulti(s.Lock)
-	if err := multi.AcquireAll(locks...); err != nil {
-		return nil, err
-	}
-	defer multi.Release()
-
-	dest := filepath.Join(s.WS.Root, schema.DirArchive, id)
-	if err := fsx.RenameNoReplace(loc.AbsDir, dest); err != nil {
-		return nil, err
-	}
-	loc.AbsDir = dest
-	loc.RelDir = root.Rel(s.WS.Root, dest)
-	loc.Archived = true
-	return loc, nil
+	return nil
 }
 
 func (s *Service) Restore(id string) (*Location, error) {
@@ -273,6 +292,23 @@ func (s *Service) Restore(id string) (*Location, error) {
 		return loc, nil
 	}
 	locks := []string{lock.TaskLock(s.WS.Root, id)}
+	if loc.Meta.Parent != "" {
+		locks = append(locks, lock.TaskLock(s.WS.Root, loc.Meta.Parent))
+	}
+	multi := lock.NewMulti(s.Lock)
+	if err := multi.AcquireAll(locks...); err != nil {
+		return nil, err
+	}
+	defer multi.Release()
+
+	// Re-read under lock: archive location / parent may have changed (M2).
+	loc, err = Find(s.WS.Root, id)
+	if err != nil {
+		return nil, err
+	}
+	if !loc.Archived {
+		return loc, nil
+	}
 	var dest string
 	if loc.Meta.Parent != "" {
 		parent, err := Find(s.WS.Root, loc.Meta.Parent)
@@ -282,21 +318,12 @@ func (s *Service) Restore(id string) (*Location, error) {
 		if parent.Archived {
 			return nil, schema.Conflict("parent_archived", "parent task must be restored before child", map[string]any{"parent": loc.Meta.Parent})
 		}
-		locks = append(locks, lock.TaskLock(s.WS.Root, loc.Meta.Parent))
 		dest = filepath.Join(parent.AbsDir, schema.DirChildren, id)
-	} else {
-		dest = filepath.Join(s.WS.Root, schema.DirWork, id)
-	}
-	multi := lock.NewMulti(s.Lock)
-	if err := multi.AcquireAll(locks...); err != nil {
-		return nil, err
-	}
-	defer multi.Release()
-
-	if loc.Meta.Parent != "" {
 		if err := fsx.EnsureDir(filepath.Dir(dest), 0o755); err != nil {
 			return nil, err
 		}
+	} else {
+		dest = filepath.Join(s.WS.Root, schema.DirWork, id)
 	}
 	if err := fsx.RenameNoReplace(loc.AbsDir, dest); err != nil {
 		return nil, err
@@ -437,13 +464,41 @@ func (s *Service) Join(id, agentID, role string) (map[string]any, error) {
 	}
 	defer multi.Release()
 
-	if err := fsx.EnsureDir(filepath.Join(loc.AbsDir, schema.DirAgents), 0o755); err != nil {
-		return nil, err
-	}
-	m, err := agent.CreateNew(loc.AbsDir, agentID, role)
+	loc, err = Find(s.WS.Root, id)
 	if err != nil {
 		return nil, err
 	}
+	if err := s.requireWritable(loc); err != nil {
+		return nil, err
+	}
+	if loc.Meta.Status != schema.TaskActive {
+		return nil, schema.Conflict("task_not_active", "cannot join a non-active task", nil)
+	}
+
+	agentDir := agent.Dir(loc.AbsDir, agentID)
+	rec, err := tx.Begin(s.WS.Root, "agent_join", map[string]any{
+		"task":  id,
+		"agent": agentID,
+		"dest":  agentDir,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if err := fsx.EnsureDir(filepath.Join(loc.AbsDir, schema.DirAgents), 0o755); err != nil {
+		_ = tx.Rollback(s.WS.Root, rec)
+		return nil, err
+	}
+	_ = tx.SetStage(s.WS.Root, rec, "agents_dir")
+	m, err := agent.CreateNew(loc.AbsDir, agentID, role)
+	if err != nil {
+		// Drop incomplete agent dir so Rollback does not leave an untracked orphan.
+		if fsx.Exists(agentDir) && !fsx.Exists(filepath.Join(agentDir, schema.FileAgent)) {
+			_ = os.RemoveAll(agentDir)
+		}
+		_ = tx.Rollback(s.WS.Root, rec)
+		return nil, err
+	}
+	_ = tx.Commit(s.WS.Root, rec)
 	return map[string]any{
 		"task":   id,
 		"agent":  m.ID,
