@@ -15,7 +15,7 @@ Automation owns deterministic work (format, lint, test invocation). When a gate 
 
 ## Prerequisites
 
-- Go **1.22.x** (matches `go.mod`)
+- Go **1.27.x** (matches `go.mod` / `toolchain`)
 - Make
 - Git
 
@@ -41,8 +41,8 @@ make verify-ci   # CI gate: verify + test-race
 
 ## Tool pins
 
-- Go: `1.22` in `go.mod`; CI uses `1.22.x`
-- `golangci-lint`: exact module version via [`tools.go`](../tools.go) and `go.mod` (never `@latest` in Make/CI). Config: [`.golangci.yml`](../.golangci.yml) with `disable-all` + curated `enable` (no wrapcheck / gosec-as-gate / dump-all).
+- Go: `go 1.27.0` / `toolchain go1.27.4` in `go.mod`; CI and release use `go-version-file: go.mod`
+- `golangci-lint` v2: exact module version via [`tools.go`](../tools.go) and `go.mod` (never `@latest` in Make/CI). Config: [`.golangci.yml`](../.golangci.yml) with `default: none` + curated `enable` (no wrapcheck / gosec-as-gate / dump-all).
 
 Add or bump tools only through `tools.go` + `go get` / `go mod tidy`.
 
