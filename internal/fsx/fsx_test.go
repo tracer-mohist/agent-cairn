@@ -15,6 +15,10 @@ func TestContainmentAndCopy(t *testing.T) {
 	if _, err := RelContained(root, inside); err != nil {
 		t.Fatal(err)
 	}
+	// Missing leaf under an existing root must still contain (Windows short/long names).
+	if _, _, err := ResolveUnder(root, "ok/file.txt"); err != nil {
+		t.Fatal(err)
+	}
 	outside := filepath.Join(root, "..", "escape")
 	if _, err := RelContained(root, outside); err == nil {
 		t.Fatal("expected escape error")

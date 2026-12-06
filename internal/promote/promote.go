@@ -76,6 +76,7 @@ func Run(ws *root.Workspace, lp lock.Provider, taskID, agentID, artifact, dest s
 	if fsx.Exists(destAbs) {
 		return nil, schema.Conflict("destination_exists", "destination already exists", map[string]any{"path": destRel})
 	}
+	// Create destination parents only on the real publish path (never during dry-run).
 	if err := fsx.EnsureDir(filepath.Dir(destAbs), 0o755); err != nil {
 		return nil, err
 	}
@@ -128,9 +129,6 @@ func resolveDest(ws *root.Workspace, loc *task.Location, dest string) (abs, rel 
 	outputPrefix := filepath.ToSlash(filepath.Join(loc.RelDir, schema.DirOutput))
 	if slash == outputPrefix || strings.HasPrefix(slash, outputPrefix+"/") {
 		allowed = true
-		if err := fsx.EnsureDir(filepath.Join(loc.AbsDir, schema.DirOutput), 0o755); err != nil {
-			return "", "", err
-		}
 	}
 	if strings.HasPrefix(slash, schema.DirShared+"/") || slash == schema.DirShared {
 		allowed = true
