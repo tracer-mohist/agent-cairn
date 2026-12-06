@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-06
+
 ### Fixed
 
 - Module path is now `github.com/tracer-mohist/agent-cairn` so
@@ -22,11 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Notes
 
-- **First SemVer tag is pending.** `internal/cli.Version` currently reports
-  `1.0.0` for the CLI binary string, but no annotated `v*` tag has been
-  published yet. Do not invent prior release sections here. When the first tag
-  is cut (see release workflow in `.github/workflows/release.yml`), move
-  relevant Unreleased items into a dated section for that tag and keep this
-  file honest.
+- First SemVer release. `internal/cli.Version` is `1.0.0`, matching tag
+  `v1.0.0`. Earlier product history predates Keep a Changelog tracking and is
+  not backfilled here.
 
-[Unreleased]: https://github.com/tracer-mohist/agent-cairn/compare/HEAD...HEAD
+[Unreleased]: https://github.com/tracer-mohist/agent-cairn/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/tracer-mohist/agent-cairn/releases/tag/v1.0.0

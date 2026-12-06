@@ -73,7 +73,7 @@ Complex gate and release logic lives in shell scripts (each starts with `set -eu
 ## CI / CD
 
 - **CI** (`.github/workflows/ci.yml`): on push/PR to `main` — Linux `make verify-ci`; Windows runs `scripts/continuous-integration/windows-crlf-hygiene.sh` then `fmt-check` + `lint` + `test` + `build`
-- **CD** (`.github/workflows/release.yml`): on annotated tag `v*` — `verify-ci` then `release-build`, upload `dist/` artifacts
+- **CD** (`.github/workflows/release.yml`): on annotated tag `v*` — `verify-ci` then `release-build`, upload `dist/` artifacts, and publish a GitHub Release with those files
 
 Do **not** create release tags from routine development agents. Version string: update `internal/cli.Version` in the same change set that cuts a release tag.
 
@@ -86,7 +86,7 @@ This project uses [Semantic Versioning](https://semver.org/) with annotated Git 
 | Tags | Push an annotated `v*` tag on a commit that already passed CI on `main`. That triggers `.github/workflows/release.yml` (`make verify-ci` then `make release-build VERSION=<tag>` via `scripts/continuous-delivery/`). |
 | Changelog | Record user-visible changes in [CHANGELOG.md](../CHANGELOG.md) ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/)). Move items from **Unreleased** into a dated section when cutting a tag. |
 | CLI string | Keep `internal/cli.Version` aligned with the tag you are cutting (without inventing prior tags). |
-| First tag | **Pending.** Until the first annotated tag exists, do not fabricate release history in the changelog. Cutting the first `v*` tag is a deliberate maintainer follow-up after community/license files land; `release.yml` is already ready. |
+| First tag | **Done:** `v1.0.0` (2026-12-06). Do not fabricate prior release sections; later cuts move Unreleased items into a dated section for that tag. |
 | Commits | New commits follow Conventional Commits; see [CONTRIBUTING.md](../CONTRIBUTING.md). |
 
 ## Troubleshooting
