@@ -9,9 +9,9 @@ This is **not** a product feature of managed Workspace roots. See [Git boundary]
 2. **Maintainability** — one entrypoint (`Makefile`), readable scripts, pinned tools
 3. **Consistency** — same rules for Agent, human, and CI
 4. **Reproducibility** — pinned versions; no `@latest` for gates
-5. **Simplicity** — `gofmt` + `go vet` + pinned `staticcheck`; no mega-linter stacks
+5. **Simplicity** — `gofmt` + curated pinned `golangci-lint` (explicit enable whitelist in `.golangci.yml`, not dump-all defaults); Uber Go Style Guide as strictness reference
 
-Automation owns deterministic work (format, vet, test invocation). When a gate fails, fix **source or tests** — do not use `--no-verify`, skip lint, or weaken CI to go green.
+Automation owns deterministic work (format, lint, test invocation). When a gate fails, fix **source or tests** — do not use `--no-verify`, skip lint, or weaken CI to go green. Prefer fixing code over suppressions; `//nolint:<linter>` only on the smallest scope with an English reason.
 
 ## Prerequisites
 
@@ -30,7 +30,7 @@ make verify-ci   # CI gate: verify + test-race
 |--------|----------------|
 | `make fmt` | `gofmt -w` on all `.go` |
 | `make fmt-check` | Fail if any file needs format |
-| `make lint` | `go vet` + pinned `staticcheck` |
+| `make lint` | pinned `golangci-lint run` (curated whitelist: govet, staticcheck, errcheck, revive subset, depguard, …) |
 | `make test` | `go test ./...` |
 | `make test-race` | `go test -race ./...` |
 | `make build` | `bin/agents-workspace` |
@@ -41,7 +41,7 @@ make verify-ci   # CI gate: verify + test-race
 ## Tool pins
 
 - Go: `1.22` in `go.mod`; CI uses `1.22.x`
-- `staticcheck`: exact module version via [`tools.go`](../tools.go) and `go.mod` (never `@latest` in Make/CI)
+- `golangci-lint`: exact module version via [`tools.go`](../tools.go) and `go.mod` (never `@latest` in Make/CI). Config: [`.golangci.yml`](../.golangci.yml) with `disable-all` + curated `enable` (no wrapcheck / gosec-as-gate / dump-all).
 
 Add or bump tools only through `tools.go` + `go get` / `go mod tidy`.
 
@@ -70,7 +70,7 @@ Do **not** create release tags from routine development agents. Version string: 
 | Failure | Action |
 |---------|--------|
 | `fmt-check` | Run `make fmt`, commit |
-| `go vet` / `staticcheck` | Fix the reported code; avoid project-wide `//nolint` |
+| `make lint` / golangci | Fix the reported code; single-line `//nolint:<name>` only with a reason; do not widen excludes to go green |
 | Tests | Fix code or tests; do not delete failing coverage to go green |
 | `schema_too_new` / migrate | See [limitations](limitations.md); v1 has no historical migrator |
 | Race flake | Re-run; if persistent, fix the data race — do not drop `test-race` from CI |

@@ -1,0 +1,102 @@
+# Curated golangci-lint whitelist for agents-workspace.
+# Policy: disable-all + explicit enable (not dump-all). See docs/development.md.
+# Pin: github.com/golangci/golangci-lint via tools.go / go.mod (never @latest).
+
+run:
+  timeout: 5m
+  tests: true
+
+output:
+  sort-results: true
+
+linters:
+  disable-all: true
+  enable:
+    - gofmt
+    - govet
+    - staticcheck
+    - errcheck
+    - ineffassign
+    - unused
+    - misspell
+    - revive
+    - unconvert
+    - durationcheck
+    - makezero
+    - nilerr
+    - depguard
+    - gocritic
+    - copyloopvar
+
+linters-settings:
+  errcheck:
+    # Best-effort Close/unlock on defer: exclude unlock helpers; other errors must be handled.
+    check-blank: false
+    exclude-functions:
+      - (*os.File).Close
+      - (*os.File).Sync
+      - io.Closer.Close
+      - (agents-workspace/internal/lock.Lock).Release
+      - (*agents-workspace/internal/lock.Multi).Release
+  depguard:
+    rules:
+      banned-deprecated:
+        list-mode: lax
+        deny:
+          - pkg: "io/ioutil"
+            desc: use io and os instead of deprecated ioutil
+          - pkg: "github.com/pkg/errors"
+            desc: use stdlib errors / fmt; product path uses schema.Error
+          - pkg: "github.com/stretchr/testify"
+            desc: keep stdlib testing; no third-party assert libraries
+  revive:
+    # Uber-oriented subset; skip package-comments noise for this small tree.
+    confidence: 0.8
+    rules:
+      - name: blank-imports
+      - name: context-as-argument
+      - name: context-keys-type
+      - name: dot-imports
+      - name: error-return
+      - name: error-strings
+      - name: error-naming
+      - name: if-return
+      - name: increment-decrement
+      - name: var-declaration
+      - name: range-val-address
+      - name: receiver-naming
+      - name: time-naming
+      - name: unexported-return
+      - name: unreachable-code
+      - name: unused-parameter
+      - name: indent-error-flow
+      # exported: confidence already high; internal/ exports are module-local.
+      - name: exported
+        disabled: true
+  gocritic:
+    # Only a few Uber-aligned checkers — not default dump-all.
+    # Unnecessary-else / indent-error-flow is covered by revive.
+    disable-all: true
+    enabled-checks:
+      - appendAssign
+      - elseif
+  misspell:
+    locale: US
+    # Schema/API vocabulary uses British "cancelled" as a stable wire value.
+    ignore-words:
+      - cancelled
+      - cancelling
+  staticcheck:
+    checks:
+      - all
+
+issues:
+  exclude-use-default: false
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  # Single-line //nolint requires a reason comment in source (project policy).
+  # Do not enable wrapcheck or gosec as a gate (schema.Error model / CLI FS noise).
+
+  # scripts/file-history is an engineering helper with %w-style errors; keep the
+  # same linter set but allow path-scoped overrides if needed later.
+  # (No rule disables yet — fix findings first.)
