@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/tracer-mohist/agent-cairn/security/advisories/new
+    about: Report security issues privately (do not open a public issue).
+  - name: Development docs
+    url: https://github.com/tracer-mohist/agent-cairn/blob/main/docs/development.md
+    about: Build, verify, hooks, CI/CD, and SemVer release policy.

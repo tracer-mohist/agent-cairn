@@ -76,6 +76,18 @@ Complex gate and release logic lives in shell scripts (each starts with `set -eu
 
 Do **not** create release tags from routine development agents. Version string: update `internal/cli.Version` in the same change set that cuts a release tag.
 
+## Versioning and releases
+
+This project uses [Semantic Versioning](https://semver.org/) with annotated Git tags of the form `vMAJOR.MINOR.PATCH`.
+
+| Rule | Detail |
+|------|--------|
+| Tags | Push an annotated `v*` tag on a commit that already passed CI on `main`. That triggers `.github/workflows/release.yml` (`make verify-ci` then `make release-build VERSION=<tag>` via `scripts/continuous-delivery/`). |
+| Changelog | Record user-visible changes in [CHANGELOG.md](../CHANGELOG.md) ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/)). Move items from **Unreleased** into a dated section when cutting a tag. |
+| CLI string | Keep `internal/cli.Version` aligned with the tag you are cutting (without inventing prior tags). |
+| First tag | **Pending.** Until the first annotated tag exists, do not fabricate release history in the changelog. Cutting the first `v*` tag is a deliberate maintainer follow-up after community/license files land; `release.yml` is already ready. |
+| Commits | New commits follow Conventional Commits; see [CONTRIBUTING.md](../CONTRIBUTING.md). |
+
 ## Troubleshooting
 
 | Failure | Action |

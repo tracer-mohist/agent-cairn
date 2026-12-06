@@ -67,7 +67,11 @@ Each task agent gets isolated `scratch/` and `artifacts/`. Promote publishes fro
 - [Metadata](docs/metadata.md)
 - [Patterns](docs/patterns.md)
 - [Limitations](docs/limitations.md)
-- [Development](docs/development.md)
+- [Development](docs/development.md) (SemVer / release policy)
+- [Contributing](CONTRIBUTING.md)
+- [Security](SECURITY.md)
+- [Changelog](CHANGELOG.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
 
 ## Development
 
@@ -83,4 +87,4 @@ Do not use `--no-verify` or skip lint to force green; fix source or tests.
 
 ## License
 
-Use as needed in your agent infrastructure. Keep limitations in mind for production threat modeling.
+[MIT](LICENSE) © 2026 Tracer Mohist contributors. Keep limitations in mind for production threat modeling.
