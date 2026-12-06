@@ -63,3 +63,50 @@ func TestAtomicWriteAndRenameNoOverwrite(t *testing.T) {
 		t.Fatal("expected no-replace failure")
 	}
 }
+
+func TestRenameNoReplaceSuccessAndNestedDest(t *testing.T) {
+	root := t.TempDir()
+	src := filepath.Join(root, "src-dir")
+	if err := os.Mkdir(src, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "f.txt"), []byte("ok"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(root, "nested", "dest-dir")
+	if err := RenameNoReplace(src, dst); err != nil {
+		t.Fatal(err)
+	}
+	if !Exists(filepath.Join(dst, "f.txt")) {
+		t.Fatal("expected renamed tree")
+	}
+	if Exists(src) {
+		t.Fatal("expected src removed by rename")
+	}
+	// Existing destination still conflicts (Windows-safe Exists-then-act contract).
+	again := filepath.Join(root, "again")
+	if err := os.Mkdir(again, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := RenameNoReplace(again, dst); err == nil {
+		t.Fatal("expected destination_exists")
+	}
+}
+
+func TestCopyTreeConflict(t *testing.T) {
+	root := t.TempDir()
+	src := filepath.Join(root, "tree")
+	if err := EnsureDir(filepath.Join(src, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "sub", "a.txt"), []byte("a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(root, "out")
+	if err := CopyTree(src, dst); err != nil {
+		t.Fatal(err)
+	}
+	if err := CopyTree(src, dst); err == nil {
+		t.Fatal("expected destination_exists on second CopyTree")
+	}
+}

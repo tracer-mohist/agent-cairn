@@ -95,6 +95,7 @@ Task **status** (`active|completed|cancelled`) is independent of **storage locat
 - Multi-object ops may write `.layout/transactions/` records
 - `recover` applies deterministic commit/rollback rules only
 - A workspace-level Git repo must not be used as a concurrency backplane
+- FS helpers `RenameNoReplace` / `CopyFile` / `CopyTree` are check-then-act; exclusive create is a lock invariant on the calling command, not an atomic OS create
 
 ## Threat model
 

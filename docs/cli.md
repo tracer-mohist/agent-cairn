@@ -68,14 +68,14 @@ Errors use stable `code`, human `message`, structured `details`, and `retryable`
 - `task leave <ID> --agent ID`
 - `task role set <ID> --agent ID --role ROLE`
 - `task link|unlink <ID> --project PATH`
-- `task import <ID> <ITEM> [--move]`
+- `task import <ID> <ITEM> [--move]` — `<ITEM>` is a single inbox entry name (same rule as `inbox discard`)
 - `task complete|cancel|reopen <ID>`
 - `task archive|restore <ID>`
 
 ### Material
 
 - `intake <SOURCE> [--as NAME]` — copy into `inbox/`
-- `inbox list|discard <ITEM>`
+- `inbox list|discard <ITEM>` — `<ITEM>` is a single inbox entry name (no path separators)
 - `promote <ARTIFACT> --to <DEST> [--dry-run]` — from current agent `artifacts/` only; filesystem publish (copy, no overwrite), **not** a Git merge/commit
 
 ## Example session
