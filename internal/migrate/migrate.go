@@ -1,8 +1,8 @@
 package migrate
 
 import (
-	"agents-workspace/internal/root"
-	"agents-workspace/internal/schema"
+	"github.com/tracer-mohist/agent-cairn/internal/root"
+	"github.com/tracer-mohist/agent-cairn/internal/schema"
 )
 
 func Run(ws *root.Workspace, dryRun bool) (map[string]any, error) {

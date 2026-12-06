@@ -9,8 +9,8 @@ import (
 	"sync"
 	"testing"
 
-	"agents-workspace/internal/cli"
-	"agents-workspace/internal/schema"
+	"github.com/tracer-mohist/agent-cairn/internal/cli"
+	"github.com/tracer-mohist/agent-cairn/internal/schema"
 )
 
 var (
@@ -117,7 +117,7 @@ func buildTestBinary(t *testing.T) string {
 			name += ".exe"
 		}
 		testBinPath = filepath.Join(dir, name)
-		cmd := exec.Command("go", "build", "-o", testBinPath, "agents-workspace/cmd/agents-workspace")
+		cmd := exec.Command("go", "build", "-o", testBinPath, "github.com/tracer-mohist/agent-cairn/cmd/agents-workspace")
 		cmd.Dir = findModuleRoot(t)
 		out, err := cmd.CombinedOutput()
 		if err != nil {

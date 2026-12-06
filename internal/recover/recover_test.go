@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"agents-workspace/internal/recover"
-	"agents-workspace/internal/root"
-	"agents-workspace/internal/schema"
-	"agents-workspace/internal/tx"
+	"github.com/tracer-mohist/agent-cairn/internal/recover"
+	"github.com/tracer-mohist/agent-cairn/internal/root"
+	"github.com/tracer-mohist/agent-cairn/internal/schema"
+	"github.com/tracer-mohist/agent-cairn/internal/tx"
 )
 
 func TestRecoverRefusesOutsideDest(t *testing.T) {

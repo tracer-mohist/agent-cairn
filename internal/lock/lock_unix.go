@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"agents-workspace/internal/schema"
+	"github.com/tracer-mohist/agent-cairn/internal/schema"
 	"golang.org/x/sys/unix"
 )
 

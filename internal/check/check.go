@@ -6,13 +6,13 @@ import (
 	"strings"
 	"time"
 
-	"agents-workspace/internal/agent"
-	"agents-workspace/internal/fsx"
-	"agents-workspace/internal/pattern"
-	"agents-workspace/internal/resource"
-	"agents-workspace/internal/root"
-	"agents-workspace/internal/schema"
-	"agents-workspace/internal/task"
+	"github.com/tracer-mohist/agent-cairn/internal/agent"
+	"github.com/tracer-mohist/agent-cairn/internal/fsx"
+	"github.com/tracer-mohist/agent-cairn/internal/pattern"
+	"github.com/tracer-mohist/agent-cairn/internal/resource"
+	"github.com/tracer-mohist/agent-cairn/internal/root"
+	"github.com/tracer-mohist/agent-cairn/internal/schema"
+	"github.com/tracer-mohist/agent-cairn/internal/task"
 )
 
 type Issue struct {

@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"agents-workspace/internal/inbox"
-	"agents-workspace/internal/lock"
-	"agents-workspace/internal/schema"
+	"github.com/tracer-mohist/agent-cairn/internal/inbox"
+	"github.com/tracer-mohist/agent-cairn/internal/lock"
+	"github.com/tracer-mohist/agent-cairn/internal/schema"
 )
 
 func TestImportRequiresSingleInboxName(t *testing.T) {

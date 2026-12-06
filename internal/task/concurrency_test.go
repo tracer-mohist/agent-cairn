@@ -6,9 +6,9 @@ import (
 	"sync"
 	"testing"
 
-	"agents-workspace/internal/lock"
-	"agents-workspace/internal/promote"
-	"agents-workspace/internal/task"
+	"github.com/tracer-mohist/agent-cairn/internal/lock"
+	"github.com/tracer-mohist/agent-cairn/internal/promote"
+	"github.com/tracer-mohist/agent-cairn/internal/task"
 )
 
 func TestConcurrentCreateSameID(t *testing.T) {

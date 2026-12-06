@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"agents-workspace/internal/schema"
+	"github.com/tracer-mohist/agent-cairn/internal/schema"
 )
 
 // Lock represents an held exclusive lock that must be released.

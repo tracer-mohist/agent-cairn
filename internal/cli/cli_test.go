@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"agents-workspace/internal/cli"
-	"agents-workspace/internal/schema"
+	"github.com/tracer-mohist/agent-cairn/internal/cli"
+	"github.com/tracer-mohist/agent-cairn/internal/schema"
 )
 
 func TestInitIdempotentAndMaterialFlow(t *testing.T) {

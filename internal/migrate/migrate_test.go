@@ -3,9 +3,9 @@ package migrate_test
 import (
 	"testing"
 
-	"agents-workspace/internal/migrate"
-	"agents-workspace/internal/root"
-	"agents-workspace/internal/schema"
+	"github.com/tracer-mohist/agent-cairn/internal/migrate"
+	"github.com/tracer-mohist/agent-cairn/internal/root"
+	"github.com/tracer-mohist/agent-cairn/internal/schema"
 )
 
 func TestMigrateNoopDryRun(t *testing.T) {

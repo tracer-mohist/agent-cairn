@@ -6,12 +6,12 @@ import (
 	"path/filepath"
 	"strings"
 
-	"agents-workspace/internal/event"
-	"agents-workspace/internal/fsx"
-	"agents-workspace/internal/lock"
-	"agents-workspace/internal/root"
-	"agents-workspace/internal/schema"
-	"agents-workspace/internal/tx"
+	"github.com/tracer-mohist/agent-cairn/internal/event"
+	"github.com/tracer-mohist/agent-cairn/internal/fsx"
+	"github.com/tracer-mohist/agent-cairn/internal/lock"
+	"github.com/tracer-mohist/agent-cairn/internal/root"
+	"github.com/tracer-mohist/agent-cairn/internal/schema"
+	"github.com/tracer-mohist/agent-cairn/internal/tx"
 )
 
 func Run(ws *root.Workspace, dryRun bool) (map[string]any, error) {

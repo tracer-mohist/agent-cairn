@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"agents-workspace/internal/fsx"
-	"agents-workspace/internal/schema"
+	"github.com/tracer-mohist/agent-cairn/internal/fsx"
+	"github.com/tracer-mohist/agent-cairn/internal/schema"
 )
 
 type Status string

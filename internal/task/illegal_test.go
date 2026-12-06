@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"agents-workspace/internal/schema"
+	"github.com/tracer-mohist/agent-cairn/internal/schema"
 )
 
 func TestNoJoinOnArchivedOrCompleted(t *testing.T) {

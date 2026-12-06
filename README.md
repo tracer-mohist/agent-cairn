@@ -9,7 +9,7 @@ A Workspace is **not** a Git repository by default. The CLI never runs `git init
 ## Install
 
 ```bash
-go install agents-workspace/cmd/agents-workspace@latest
+go install github.com/tracer-mohist/agent-cairn/cmd/agents-workspace@latest
 # or from this repo:
 make build   # → bin/agents-workspace
 # or:

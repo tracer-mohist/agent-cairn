@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"agents-workspace/internal/agent"
-	"agents-workspace/internal/root"
-	"agents-workspace/internal/schema"
-	"agents-workspace/internal/task"
+	"github.com/tracer-mohist/agent-cairn/internal/agent"
+	"github.com/tracer-mohist/agent-cairn/internal/root"
+	"github.com/tracer-mohist/agent-cairn/internal/schema"
+	"github.com/tracer-mohist/agent-cairn/internal/task"
 )
 
 func Resolve(ws *root.Workspace, area, taskID, agentID string) (map[string]any, error) {
