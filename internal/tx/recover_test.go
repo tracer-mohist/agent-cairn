@@ -25,12 +25,8 @@ func TestRecoverOrphanTaskDir(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = tx.SetStage(dir, rec, "dir_created")
-	data, err := recover.Run(ws, false)
-	if err != nil {
+	if _, err := recover.Run(ws, false); err != nil {
 		t.Fatal(err)
-	}
-	if data["pending"].(int) != 1 {
-		// after recover pending should be processed; list pending again
 	}
 	pending, err := tx.ListPending(dir)
 	if err != nil {

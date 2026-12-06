@@ -104,7 +104,7 @@ func Run(ws *root.Workspace, rel string) (map[string]any, error) {
 		} else {
 			_ = filepath.WalkDir(abs, func(path string, d os.DirEntry, err error) error {
 				if err != nil {
-					return nil
+					return nil //nolint:nilerr // diagnostic walk: keep scanning after per-entry errors
 				}
 				if d.Type()&os.ModeSymlink != 0 {
 					target, _ := os.Readlink(path)
@@ -152,7 +152,7 @@ func scanCorruptTaskMeta(wsRoot string) []Issue {
 		}
 		_ = filepath.WalkDir(base, func(path string, d os.DirEntry, err error) error {
 			if err != nil || d.IsDir() || d.Name() != schema.FileTask {
-				return nil
+				return nil //nolint:nilerr // diagnostic walk: skip unreadable entries, keep scanning
 			}
 			dir := filepath.Dir(path)
 			if _, err := task.ReadMeta(dir); err != nil {

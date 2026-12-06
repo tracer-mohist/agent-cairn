@@ -205,7 +205,9 @@ func runTree(g *Global, args []string) int {
 	if g.JSON {
 		return p.Success(node, nil)
 	}
-	fmt.Fprint(os.Stdout, tree.FormatText(node))
+	if _, err := fmt.Fprint(os.Stdout, tree.FormatText(node)); err != nil {
+		return p.Fail(schema.Internal("stdout write failed", nil), nil)
+	}
 	return schema.ExitOK
 }
 
@@ -768,6 +770,8 @@ Env: AGENTS_WORKSPACE_ROOT, AGENTS_WORKSPACE_TASK_ID, AGENTS_WORKSPACE_AGENT_ID
 	if g.JSON {
 		return p.Success(map[string]any{"help": text, "topic": topic}, nil)
 	}
-	fmt.Fprint(os.Stdout, text)
+	if _, err := fmt.Fprint(os.Stdout, text); err != nil {
+		return p.Fail(schema.Internal("stdout write failed", nil), nil)
+	}
 	return schema.ExitOK
 }
