@@ -34,6 +34,7 @@ Path containment and locks reduce cooperative mistakes. Any agent with shell acc
 - Archive/restore assume `work/` and `archive/` are on the same filesystem for atomic rename
 - Cross-device renames fail as operational errors
 - Case-insensitive filesystems: conflicting IDs that differ only by case are rejected when detected
+- `RenameNoReplace` / `CopyFile` / `CopyTree` use check-then-act; exclusive create requires caller-held locks covering the destination (product commands acquire those locks before calling the helpers)
 
 ## Schema migration
 

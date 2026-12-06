@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"agents-workspace/internal/agent"
 	"agents-workspace/internal/fsx"
+	"agents-workspace/internal/inbox"
 	"agents-workspace/internal/lock"
 	"agents-workspace/internal/root"
 	"agents-workspace/internal/schema"
@@ -401,6 +401,9 @@ func (s *Service) Unlink(id, project string) (*Location, error) {
 }
 
 func (s *Service) Import(id, item string, move bool) (map[string]any, error) {
+	if err := inbox.ValidateItemName(item); err != nil {
+		return nil, err
+	}
 	loc, err := Find(s.WS.Root, id)
 	if err != nil {
 		return nil, err
@@ -412,9 +415,6 @@ func (s *Service) Import(id, item string, move bool) (map[string]any, error) {
 		return nil, schema.Conflict("task_not_active", "can only import into active tasks", nil)
 	}
 	src := filepath.Join(s.WS.Root, schema.DirInbox, item)
-	if strings.Contains(item, "..") || filepath.IsAbs(item) {
-		return nil, schema.Validation("invalid_item", "inbox item must be a relative name under inbox/", nil)
-	}
 	if !fsx.Exists(src) {
 		return nil, schema.Operational("inbox_item_missing", fmt.Sprintf("inbox item %q not found", item), nil)
 	}
@@ -427,11 +427,28 @@ func (s *Service) Import(id, item string, move bool) (map[string]any, error) {
 	}
 	defer multi.Release()
 
+	loc, err = Find(s.WS.Root, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.requireWritable(loc); err != nil {
+		return nil, err
+	}
+	if loc.Meta.Status != schema.TaskActive {
+		return nil, schema.Conflict("task_not_active", "can only import into active tasks", nil)
+	}
+	if !fsx.Exists(src) {
+		return nil, schema.Operational("inbox_item_missing", fmt.Sprintf("inbox item %q not found", item), nil)
+	}
+	if err := fsx.RejectSymlink(src); err != nil {
+		return nil, err
+	}
+
 	inputDir := filepath.Join(loc.AbsDir, schema.DirInput)
 	if err := fsx.EnsureDir(inputDir, 0o755); err != nil {
 		return nil, err
 	}
-	dest := filepath.Join(inputDir, filepath.Base(item))
+	dest := filepath.Join(inputDir, item)
 	if err := fsx.CopyTree(src, dest); err != nil {
 		return nil, err
 	}

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"agents-workspace/internal/fsx"
 	"agents-workspace/internal/lock"
@@ -69,9 +70,19 @@ func List(ws *root.Workspace) ([]map[string]any, error) {
 	return out, nil
 }
 
+// ValidateItemName requires a single inbox entry name (no path separators or ".."/".").
+// Shared by discard and task import so UX stays consistent across platforms
+// (reject both / and \ even when the host OS treats only one as a separator).
+func ValidateItemName(item string) error {
+	if item == "" || item == "." || item == ".." || strings.ContainsAny(item, `\/`) || filepath.Base(item) != item {
+		return schema.Validation("invalid_item", "item must be a single inbox name", nil)
+	}
+	return nil
+}
+
 func Discard(ws *root.Workspace, item string, lp lock.Provider) (map[string]any, error) {
-	if filepath.Base(item) != item || item == "." || item == ".." {
-		return nil, schema.Validation("invalid_item", "item must be a single inbox name", nil)
+	if err := ValidateItemName(item); err != nil {
+		return nil, err
 	}
 	path := filepath.Join(ws.Root, schema.DirInbox, item)
 	multi := lock.NewMulti(lp)

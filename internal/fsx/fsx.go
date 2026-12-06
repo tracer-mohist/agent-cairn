@@ -163,6 +163,9 @@ func isAbsoluteInput(p string) bool {
 	return p != "" && (p[0] == '/' || p[0] == '\\')
 }
 
+// CopyFile copies src to a new dst. Exists-then-rename is not atomic versus
+// concurrent creators; callers that need exclusive create semantics must hold
+// the workspace locks that cover dst for the duration of the call.
 func CopyFile(src, dst string) error {
 	in, err := os.Open(src)
 	if err != nil {
@@ -212,6 +215,8 @@ func CopyFile(src, dst string) error {
 	return nil
 }
 
+// CopyTree copies a file or directory tree to a new dst. Same lock invariant as
+// CopyFile: exclusive create requires caller-held locks covering dst.
 func CopyTree(src, dst string) error {
 	info, err := os.Lstat(src)
 	if err != nil {
@@ -278,6 +283,11 @@ func copyDirContents(src, dst string) error {
 	return nil
 }
 
+// RenameNoReplace renames src to dst only when dst does not already exist.
+// Exists-then-rename is not atomic versus concurrent creators; callers that need
+// exclusive create semantics must hold the workspace locks that cover dst (and
+// typically src) for the duration of the call. Product paths such as archive,
+// restore, and promote acquire those locks before invoking this helper.
 func RenameNoReplace(src, dst string) error {
 	if Exists(dst) {
 		return schema.Conflict("destination_exists", fmt.Sprintf("destination already exists: %s", dst), map[string]any{"path": dst})
