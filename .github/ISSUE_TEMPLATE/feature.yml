@@ -1,0 +1,45 @@
+name: Feature
+description: Propose a new capability or behavior (problem space only)
+title: "[Feature] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        An Issue records an **engineering proposition**: the problem, the expected
+        state, and verifiable acceptance criteria. Keep the solution space open —
+        implementation belongs in Pull Requests and commits.
+
+        Humans and agents use the same template. Do not put SemVer / release
+        decisions here; version impact is judged from the **delivered** change.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is missing or hard today? Separate observation from interpretation.
+      placeholder: Observed need or gap, without prescribing how to build it.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected state
+      description: What should be true when this proposition is satisfied?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Verifiable conditions (checks, scenarios, observable outcomes).
+      placeholder: |
+        - [ ] …
+        - [ ] …
+    validations:
+      required: true
+  - type: textarea
+    id: assumptions
+    attributes:
+      label: Assumptions and non-goals
+      description: Constraints, out-of-scope items, and open questions. Optional.
+    validations:
+      required: false

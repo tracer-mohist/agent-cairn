@@ -1,0 +1,64 @@
+name: Bug
+description: Report incorrect behavior relative to an expected state
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        An Issue records an **engineering proposition**: observed incorrect
+        behavior, the expected state, and verifiable acceptance criteria.
+        Implementation belongs in Pull Requests and commits.
+
+        Security issues belong in a
+        [private advisory](https://github.com/tracer-mohist/agent-cairn/security/advisories/new)
+        — see SECURITY.md. Do not decide SemVer here; patch vs other bumps follow
+        from the compatibility impact of the fix that ships.
+  - type: textarea
+    id: observation
+    attributes:
+      label: Observation
+      description: What went wrong? Prefer facts (commands, output, layout) over guesses.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected state
+      description: What should happen instead?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: How will we know the bug is resolved? Include reproduce/fail conditions when possible.
+      placeholder: |
+        - [ ] Repro steps no longer fail
+        - [ ] …
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Minimal steps, commands, and workspace layout if relevant.
+      placeholder: |
+        1. …
+        2. …
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Go version, install method, and `agents-workspace version` / commit SHA when known.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Logs, CLI output, or other artifacts (fenced code blocks welcome). Optional.
+    validations:
+      required: false

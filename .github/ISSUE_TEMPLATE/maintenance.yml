@@ -1,0 +1,44 @@
+name: Maintenance
+description: Propose upkeep, chore, or non-functional engineering condition
+title: "[Maintenance] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        An Issue records an **engineering proposition** for upkeep work: dependency
+        refresh, CI/tooling, docs sync, cleanup, or similar non-feature conditions.
+        State the condition and acceptance criteria; leave implementation to PRs.
+
+        Maintenance is an Issue **type**, not a SemVer signal. Whether a later
+        change is major/minor/patch depends on delivered compatibility impact.
+  - type: textarea
+    id: condition
+    attributes:
+      label: Condition
+      description: What needs maintenance, and why does it matter now?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected state
+      description: What should be true when this maintenance proposition is satisfied?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Verifiable done conditions (commands, checks, observable outcomes).
+      placeholder: |
+        - [ ] …
+        - [ ] …
+    validations:
+      required: true
+  - type: textarea
+    id: assumptions
+    attributes:
+      label: Assumptions and non-goals
+      description: Constraints, risks, and what this Issue is not asking for. Optional.
+    validations:
+      required: false
