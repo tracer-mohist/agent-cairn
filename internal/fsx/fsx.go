@@ -140,7 +140,7 @@ func ResolveUnder(root, relOrAbs string) (string, string, error) {
 		return "", "", schema.Usage("missing_path", "path is required", nil)
 	}
 	var candidate string
-	if filepath.IsAbs(relOrAbs) {
+	if isAbsoluteInput(relOrAbs) {
 		candidate = relOrAbs
 	} else {
 		candidate = filepath.Join(root, relOrAbs)
@@ -151,6 +151,16 @@ func ResolveUnder(root, relOrAbs string) (string, string, error) {
 	}
 	abs := filepath.Join(root, filepath.FromSlash(rel))
 	return abs, filepath.ToSlash(rel), nil
+}
+
+// isAbsoluteInput reports paths that must not be joined under a workspace root.
+// On Windows, filepath.IsAbs is false for Unix-rooted inputs like "/etc/passwd",
+// and filepath.Join would nest them inside the root; treat leading / or \ as absolute.
+func isAbsoluteInput(p string) bool {
+	if filepath.IsAbs(p) {
+		return true
+	}
+	return p != "" && (p[0] == '/' || p[0] == '\\')
 }
 
 func CopyFile(src, dst string) error {
