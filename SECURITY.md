@@ -37,8 +37,8 @@ Include:
 - Please give maintainers reasonable time to ship a fix before public
   disclosure.
 
-## Non-security bugs
+## Non-security work
 
-Ordinary bugs and feature requests belong in
+Ordinary Feature, Bug, and Maintenance propositions belong in
 [GitHub Issues](https://github.com/tracer-mohist/agent-cairn/issues) using the
 provided templates. See [CONTRIBUTING.md](CONTRIBUTING.md).

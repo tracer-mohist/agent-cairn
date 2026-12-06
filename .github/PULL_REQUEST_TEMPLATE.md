@@ -1,19 +1,31 @@
-## Summary
+## Change objective
 
-<!-- What does this PR change, and why? -->
+<!-- What independently reviewable change does this PR deliver? -->
 
-## Checklist
+## Scope
 
-- [ ] `make verify-ci` passes locally (or equivalent CI on this PR)
-- [ ] Commit messages follow [Conventional Commits](../CONTRIBUTING.md#commit-messages-conventional-commits)
-- [ ] User-visible changes noted in [CHANGELOG.md](../CHANGELOG.md) under Unreleased (if applicable)
-- [ ] Docs updated when behavior or public CLI contracts change
-- [ ] No gate weakening (`--no-verify`, skipped lint, deleted failing tests)
+<!-- In scope / out of scope. One PR may address only part of an Issue. -->
 
-## Test plan
+## Plan
 
-<!-- How did you verify? Commands, scenarios, platforms. -->
+<!-- How you approach the change (high level). Keep step-level detail in commits. -->
+
+## Changes
+
+<!-- What actually changed (packages, docs, workflows, CLI surface, …). -->
+
+## Verification
+
+<!-- Evidence that acceptance conditions for *this* change unit are met. -->
+
+```text
+make verify-ci
+```
+
+<!-- Add scenarios, platforms, or other checks as needed. -->
 
 ## Related
 
-<!-- Issues / discussions: Fixes #NN -->
+<!-- Link Issues for context. Use Closes / Fixes only when this PR fully meets that Issue’s acceptance criteria. -->
+
+<!-- Example: Relates to #NN -->

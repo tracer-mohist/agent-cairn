@@ -93,9 +93,29 @@ These are forge settings (not enforced by files in this tree). Agents without
 4. Optionally require Actions to be pinned to full-length commit SHAs (workflows
    in this repo already pin SHAs).
 
+## Collaboration (Issues / PRs / commits)
+
+Engineering collaboration responsibilities are defined in
+[CONTRIBUTING.md](../CONTRIBUTING.md#collaboration-model):
+
+- **Issue** — proposition (problem space, expected state, acceptance criteria)
+- **Pull Request** — independently reviewable change unit
+- **Commit** — atomic logical step (Conventional Commits message style)
+
+Issue templates are Feature / Bug / Maintenance only. They classify the
+proposition; they do **not** choose the SemVer bump. Same rules for humans and
+agents. Do not add parallel ADR / decision-log files in this repository.
+
 ## Versioning and releases
 
 This project uses [Semantic Versioning](https://semver.org/) with annotated Git tags of the form `vMAJOR.MINOR.PATCH`.
+
+Choose `MAJOR` / `MINOR` / `PATCH` from the **compatibility impact of what was
+delivered** on `main` (breaking public CLI/API contracts → major; backward-compatible
+capability → minor; backward-compatible fix or non-breaking maintenance → patch).
+Do **not** map Issue template choice (Feature / Bug / Maintenance) or triage
+labels onto SemVer. Conventional Commit types on individual commits help
+reviewers; the release bump is still judged at tag time from aggregate impact.
 
 | Rule | Detail |
 |------|--------|
@@ -104,6 +124,7 @@ This project uses [Semantic Versioning](https://semver.org/) with annotated Git 
 | CLI string | Keep `internal/cli.Version` aligned with the tag you are cutting (without inventing prior tags). |
 | First tag | **Done:** `v1.0.0` (2026-12-06). Do not fabricate prior release sections; later cuts move Unreleased items into a dated section for that tag. |
 | Commits | New commits follow Conventional Commits; see [CONTRIBUTING.md](../CONTRIBUTING.md). |
+| Issues | Feature / Bug / Maintenance classify propositions only; not a version oracle. |
 
 ## Troubleshooting
 

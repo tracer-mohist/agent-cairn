@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- GitHub collaboration model: Issue = proposition (Feature / Bug / Maintenance
+  templates only), Pull Request = independently reviewable change unit, Commit =
+  atomic logical step. SemVer stays based on delivered compatibility impact, not
+  Issue type. See `CONTRIBUTING.md` and `docs/development.md`.
 - CI/CD workflows: explicit read permissions, concurrency, job timeouts,
   `persist-credentials: false`, and actions pinned to full commit SHAs.
 
