@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"agents-workspace/internal/fsx"
 )
 
 // RefsMode selects which local Git references to scan.
@@ -62,7 +64,7 @@ type GitCollection struct {
 // CollectGitHistory resolves the repository and collects read-only history for path.
 // It never runs fetch, checkout, or other mutating Git operations.
 func CollectGitHistory(inputPath string, refs RefsMode) (*GitCollection, error) {
-	absInput, err := filepath.Abs(inputPath)
+	absInput, err := fsx.Canonicalize(inputPath)
 	if err != nil {
 		return nil, fmt.Errorf("resolve path: %w", err)
 	}
@@ -84,7 +86,10 @@ func CollectGitHistory(inputPath string, refs RefsMode) (*GitCollection, error) 
 	if err != nil {
 		return nil, fmt.Errorf("path is outside a Git repository or Git is unavailable: %w", err)
 	}
-	repoRoot = filepath.Clean(strings.TrimSpace(repoRoot))
+	repoRoot, err = fsx.Canonicalize(strings.TrimSpace(repoRoot))
+	if err != nil {
+		return nil, fmt.Errorf("resolve repository root: %w", err)
+	}
 
 	relPath, err := filepath.Rel(repoRoot, absInput)
 	if err != nil {
