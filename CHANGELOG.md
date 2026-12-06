@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-06
+
 ### Changed
 
 - Build and develop against Go **1.27** (`go 1.27.0` / `toolchain go1.27.4` in
@@ -15,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   migrate `.golangci.yml` to the v2 schema (`default: none` + curated enable).
 - Bump direct modules: `pelletier/go-toml/v2` to v2.4.3, `golang.org/x/sys` to
   v0.50.0.
-- `internal/cli.Version` is now `1.0.1` (patch for the toolchain rebuild).
+- `internal/cli.Version` is `1.0.1`, matching tag `v1.0.1`.
 
 ### Security
 
@@ -49,5 +51,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `v1.0.0`. Earlier product history predates Keep a Changelog tracking and is
   not backfilled here.
 
-[Unreleased]: https://github.com/tracer-mohist/agent-cairn/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/tracer-mohist/agent-cairn/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/tracer-mohist/agent-cairn/releases/tag/v1.0.1
 [1.0.0]: https://github.com/tracer-mohist/agent-cairn/releases/tag/v1.0.0
