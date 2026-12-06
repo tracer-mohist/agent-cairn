@@ -6,7 +6,7 @@ This is **not** a product feature of managed Workspace roots. See [Git boundary]
 ## Philosophy
 
 1. **Correctness** — tests and race checks catch real failures
-2. **Maintainability** — one entrypoint (`Makefile`), readable scripts, pinned tools
+2. **Maintainability** — one entrypoint (`Makefile`), scripts under `scripts/continuous-integration` and `scripts/continuous-delivery`, pinned tools
 3. **Consistency** — same rules for Agent, human, and CI
 4. **Reproducibility** — pinned versions; no `@latest` for gates
 5. **Simplicity** — `gofmt` + curated pinned `golangci-lint` (explicit enable whitelist in `.golangci.yml`, not dump-all defaults); Uber Go Style Guide as strictness reference
@@ -58,9 +58,20 @@ make hooks-install
 
 Hooks call Make only (no duplicated rules). They are convenience; **CI is the authoritative gate** even if hooks are skipped. `--no-verify` is not an accepted workflow for this project.
 
+## Scripts layout
+
+Complex gate and release logic lives in shell scripts (each starts with `set -euo pipefail`). Make targets and GitHub Actions workflows only call these scripts — they do not embed multi-step shell inline.
+
+| Directory | Role |
+|-----------|------|
+| `scripts/continuous-integration/` | `fmt`, `fmt-check`, `lint`, `test`, `test-race`, `build`, `verify`, `verify-ci`, Windows CRLF hygiene |
+| `scripts/continuous-delivery/` | `release-build` (cross-compile + `SHA256SUMS`) |
+
+`scripts/file-history/` is a separate engineering utility (see below), not a CI gate.
+
 ## CI / CD
 
-- **CI** (`.github/workflows/ci.yml`): on push/PR to `main` — Linux `make verify-ci`; Windows `fmt-check` + `lint` + `test` + `build`
+- **CI** (`.github/workflows/ci.yml`): on push/PR to `main` — Linux `make verify-ci`; Windows runs `scripts/continuous-integration/windows-crlf-hygiene.sh` then `fmt-check` + `lint` + `test` + `build`
 - **CD** (`.github/workflows/release.yml`): on annotated tag `v*` — `verify-ci` then `release-build`, upload `dist/` artifacts
 
 Do **not** create release tags from routine development agents. Version string: update `internal/cli.Version` in the same change set that cuts a release tag.
@@ -91,4 +102,4 @@ Public contracts live in `scripts/file-history/types.go` (`schema_version`, node
 
 ## Layout reminder
 
-Product workspace layout (`work/`, `inbox/`, `.layout/locks`, …) is managed by the CLI at runtime. Engineering files (`Makefile`, `.githooks`, workflows) belong only to **this** git repository.
+Product workspace layout (`work/`, `inbox/`, `.layout/locks`, …) is managed by the CLI at runtime. Engineering files (`Makefile`, `.githooks`, workflows, `scripts/continuous-integration`, `scripts/continuous-delivery`) belong only to **this** git repository.

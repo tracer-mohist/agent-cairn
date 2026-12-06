@@ -1,4 +1,4 @@
-# Project CI for agents-workspace. Calls Make only — no duplicated gate logic.
+# Project CI for agents-workspace. Calls Make / scripts only — no duplicated gate logic.
 name: ci
 
 on:
@@ -26,14 +26,12 @@ jobs:
     name: verify (windows)
     runs-on: windows-latest
     steps:
-      # Windows runners default core.autocrlf=true; that turns LF blobs into CRLF
-      # working trees and makes gofmt -l report every .go file as dirty.
-      - name: Disable Git CRLF conversion
-        shell: bash
-        run: |
-          git config --global core.autocrlf false
-          git config --global core.eol lf
       - uses: actions/checkout@v4
+      # Windows runners default core.autocrlf=true; hygiene script disables it
+      # and re-materializes an LF working tree before fmt-check.
+      - name: Windows CRLF hygiene
+        shell: bash
+        run: bash scripts/continuous-integration/windows-crlf-hygiene.sh
       - uses: actions/setup-go@v5
         with:
           go-version: "1.22.x"
