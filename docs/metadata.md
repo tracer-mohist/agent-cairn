@@ -47,9 +47,17 @@ role = "implementation"
 status = "joined"          # joined | left
 joined_at = "..."
 left_at = ""
+
+[[uses]]
+path = "shared/contracts/api.md"
+mode = "exclusive"         # read | exclusive
+purpose = "edit contract"
+claimed_at = "2026-12-06T01:00:00Z"
+expires_at = "2026-12-06T05:00:00Z"
+state = "active"           # active | stale
 ```
 
-Membership is the set of `agent.toml` files — not an array inside `task.toml`.
+Membership is the set of `agent.toml` files — not an array inside `task.toml`. Optional `[[uses]]` entries are cooperative resource declarations (path identity; no schema bump). Release removes the entry.
 
 ## IDs
 

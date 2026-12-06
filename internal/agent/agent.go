@@ -12,6 +12,18 @@ import (
 	"github.com/pelletier/go-toml/v2"
 )
 
+// Use is a cooperative resource declaration ([[uses]] on agent.toml).
+type Use struct {
+	Path          string `toml:"path"`
+	Mode          string `toml:"mode"` // read | exclusive
+	Purpose       string `toml:"purpose,omitempty"`
+	ClaimedAt     string `toml:"claimed_at"`
+	ExpiresAt     string `toml:"expires_at"`
+	RenewedAt     string `toml:"renewed_at,omitempty"`
+	ReleaseReason string `toml:"release_reason,omitempty"`
+	State         string `toml:"state"` // active | stale | released
+}
+
 type Meta struct {
 	SchemaVersion int                `toml:"schema_version"`
 	ID            string             `toml:"id"`
@@ -19,6 +31,7 @@ type Meta struct {
 	Status        schema.AgentStatus `toml:"status"`
 	JoinedAt      string             `toml:"joined_at"`
 	LeftAt        string             `toml:"left_at,omitempty"`
+	Uses          []Use              `toml:"uses,omitempty"`
 }
 
 func Dir(taskDir, agentID string) string {

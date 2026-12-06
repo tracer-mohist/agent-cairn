@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"agents-workspace/internal/agent"
 	"agents-workspace/internal/fsx"
@@ -163,6 +164,12 @@ func (s *Service) finish(id string, status schema.TaskStatus, reason string) (*L
 		}
 		return nil, schema.Conflict("agents_joined", "joined agents must leave before completing/cancelling", map[string]any{"agents": ids})
 	}
+	// Orphan guard: refuse if any agent.toml still has active/stale uses (e.g. hand-edited left agents).
+	if holders, err := agentsWithBlockingUses(loc.AbsDir); err != nil {
+		return nil, err
+	} else if len(holders) > 0 {
+		return nil, schema.Conflict("uses_active", "agents still hold resource uses; release before complete/cancel", map[string]any{"agents": holders})
+	}
 	loc.Meta.Status = status
 	now := root.NowRFC3339()
 	if status == schema.TaskCompleted {
@@ -257,6 +264,11 @@ func (s *Service) Archive(id string) (*Location, error) {
 func archivePrecheck(wsRoot string, loc *Location) error {
 	if loc.Meta.Status != schema.TaskCompleted && loc.Meta.Status != schema.TaskCancelled {
 		return schema.Conflict("not_finished", "only completed or cancelled tasks can be archived", map[string]any{"status": loc.Meta.Status})
+	}
+	if holders, err := agentsWithBlockingUses(loc.AbsDir); err != nil {
+		return err
+	} else if len(holders) > 0 {
+		return schema.Conflict("uses_active", "agents still hold resource uses; release before archive", map[string]any{"agents": holders})
 	}
 	desc, err := AllDescendants(wsRoot, loc.ID)
 	if err != nil {
@@ -525,7 +537,7 @@ func (s *Service) Join(id, agentID, role string) (map[string]any, error) {
 	}, nil
 }
 
-func (s *Service) Leave(id, agentID string) (map[string]any, error) {
+func (s *Service) Leave(id, agentID string, releaseUses bool) (map[string]any, error) {
 	loc, err := Find(s.WS.Root, id)
 	if err != nil {
 		return nil, err
@@ -534,15 +546,75 @@ func (s *Service) Leave(id, agentID string) (map[string]any, error) {
 		return nil, err
 	}
 	multi := lock.NewMulti(s.Lock)
-	if err := multi.AcquireAll(lock.TaskLock(s.WS.Root, id), lock.AgentLock(s.WS.Root, id, agentID)); err != nil {
+	locks := []string{lock.TaskLock(s.WS.Root, id), lock.AgentLock(s.WS.Root, id, agentID)}
+	if releaseUses {
+		locks = append(locks, lock.ResourcePath(s.WS.Root, "resource", "declarations"))
+	}
+	if err := multi.AcquireAll(locks...); err != nil {
 		return nil, err
 	}
 	defer multi.Release()
+
+	ag, err := agent.Read(loc.AbsDir, agentID)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, schema.Operational("agent_not_found", fmt.Sprintf("agent %q not found", agentID), nil)
+		}
+		return nil, err
+	}
+	now := time.Now().UTC()
+	var released []string
+	if agentHasBlockingUses(ag.Uses, now) {
+		if !releaseUses {
+			return nil, schema.Conflict("uses_active", "agent still holds resource uses; pass --release-uses or resource release", map[string]any{
+				"agent": agentID,
+				"uses":  len(ag.Uses),
+			})
+		}
+		for _, u := range ag.Uses {
+			released = append(released, u.Path)
+		}
+		ag.Uses = nil
+		if err := agent.Write(loc.AbsDir, ag); err != nil {
+			return nil, err
+		}
+	}
 	m, err := agent.Leave(loc.AbsDir, agentID)
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"task": id, "agent": m.ID, "status": m.Status}, nil
+	out := map[string]any{"task": id, "agent": m.ID, "status": m.Status}
+	if released != nil {
+		out["released_uses"] = released
+	}
+	return out, nil
+}
+
+func agentHasBlockingUses(uses []agent.Use, now time.Time) bool {
+	_ = now
+	for _, u := range uses {
+		if u.State == "released" {
+			continue
+		}
+		// Retained active or stale claims (including wall-clock expiry) block leave/complete/archive.
+		return true
+	}
+	return false
+}
+
+func agentsWithBlockingUses(taskDir string) ([]string, error) {
+	agents, err := agent.List(taskDir)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC()
+	var holders []string
+	for _, a := range agents {
+		if agentHasBlockingUses(a.Uses, now) {
+			holders = append(holders, a.ID)
+		}
+	}
+	return holders, nil
 }
 
 func (s *Service) RoleSet(id, agentID, role string) (map[string]any, error) {

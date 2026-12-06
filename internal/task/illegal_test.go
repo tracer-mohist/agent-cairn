@@ -41,7 +41,7 @@ func TestCancelRequiresLeave(t *testing.T) {
 	if _, err := svc.Cancel("T-c", "nope"); err == nil {
 		t.Fatal("expected cancel blocked by joined agent")
 	}
-	if _, err := svc.Leave("T-c", "bot"); err != nil {
+	if _, err := svc.Leave("T-c", "bot", false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := svc.Cancel("T-c", "done"); err != nil {
