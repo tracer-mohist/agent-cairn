@@ -1,0 +1,4 @@
+{
+  "name": "agent-cairn",
+  "install": "[ ! -d '/agent/repos/agent-cairn' ] || cd '/agent/repos/agent-cairn' || exit $?\ngo mod download"
+}
