@@ -3,9 +3,11 @@ package recover
 import (
 	"os"
 	"path/filepath"
+	"strings"
 
 	"agents-workspace/internal/fsx"
 	"agents-workspace/internal/root"
+	"agents-workspace/internal/schema"
 	"agents-workspace/internal/tx"
 )
 
@@ -23,39 +25,9 @@ func Run(ws *root.Workspace, dryRun bool) (map[string]any, error) {
 		}
 		switch rec.Op {
 		case "task_create":
-			dest, _ := rec.Payload["dest"].(string)
-			meta := filepath.Join(dest, "task.toml")
-			if dest != "" && fsx.Exists(dest) && !fsx.Exists(meta) {
-				action["decision"] = "rollback_remove_dir"
-				if !dryRun {
-					_ = os.RemoveAll(dest)
-					_ = tx.Rollback(ws.Root, rec)
-				}
-			} else if dest != "" && fsx.Exists(meta) {
-				action["decision"] = "commit"
-				if !dryRun {
-					_ = tx.Commit(ws.Root, rec)
-				}
-			} else {
-				action["decision"] = "rollback_noop"
-				if !dryRun {
-					_ = tx.Rollback(ws.Root, rec)
-				}
-			}
+			handleTaskCreate(ws, rec, dryRun, action)
 		case "promote":
-			dest, _ := rec.Payload["dest"].(string)
-			abs := filepath.Join(ws.Root, filepath.FromSlash(dest))
-			if dest != "" && fsx.Exists(abs) {
-				action["decision"] = "commit"
-				if !dryRun {
-					_ = tx.Commit(ws.Root, rec)
-				}
-			} else {
-				action["decision"] = "rollback_noop"
-				if !dryRun {
-					_ = tx.Rollback(ws.Root, rec)
-				}
-			}
+			handlePromote(ws, rec, dryRun, action)
 		default:
 			action["decision"] = "stop_ambiguous"
 			action["note"] = "no safe automatic recovery rule"
@@ -67,4 +39,99 @@ func Run(ws *root.Workspace, dryRun bool) (map[string]any, error) {
 		"dry_run": dryRun,
 		"actions": actions,
 	}, nil
+}
+
+func handleTaskCreate(ws *root.Workspace, rec *tx.Record, dryRun bool, action map[string]any) {
+	dest, _ := rec.Payload["dest"].(string)
+	if dest == "" {
+		action["decision"] = "rollback_noop"
+		if !dryRun {
+			_ = tx.Rollback(ws.Root, rec)
+		}
+		return
+	}
+	abs, rel, err := resolveInsideWorkspace(ws.Root, dest)
+	if err != nil {
+		action["decision"] = "stop_ambiguous"
+		action["note"] = "dest escapes workspace; refusing automatic delete"
+		action["dest"] = dest
+		return
+	}
+	meta := filepath.Join(abs, schema.FileTask)
+	if fsx.Exists(abs) && !fsx.Exists(meta) {
+		action["decision"] = "rollback_remove_dir"
+		action["dest"] = rel
+		if !dryRun {
+			_ = os.RemoveAll(abs)
+			_ = tx.Rollback(ws.Root, rec)
+		}
+		return
+	}
+	if fsx.Exists(meta) {
+		action["decision"] = "commit"
+		action["dest"] = rel
+		if !dryRun {
+			_ = tx.Commit(ws.Root, rec)
+		}
+		return
+	}
+	action["decision"] = "rollback_noop"
+	action["dest"] = rel
+	if !dryRun {
+		_ = tx.Rollback(ws.Root, rec)
+	}
+}
+
+func handlePromote(ws *root.Workspace, rec *tx.Record, dryRun bool, action map[string]any) {
+	dest, _ := rec.Payload["dest"].(string)
+	if dest == "" {
+		action["decision"] = "rollback_noop"
+		if !dryRun {
+			_ = tx.Rollback(ws.Root, rec)
+		}
+		return
+	}
+	abs, rel, err := resolveInsideWorkspace(ws.Root, dest)
+	if err != nil {
+		action["decision"] = "stop_ambiguous"
+		action["note"] = "promote dest escapes workspace; refusing automatic recovery"
+		action["dest"] = dest
+		return
+	}
+	if fsx.Exists(abs) {
+		action["decision"] = "commit"
+		action["dest"] = rel
+		if !dryRun {
+			_ = tx.Commit(ws.Root, rec)
+		}
+		return
+	}
+	action["decision"] = "rollback_noop"
+	action["dest"] = rel
+	if !dryRun {
+		_ = tx.Rollback(ws.Root, rec)
+	}
+}
+
+// resolveInsideWorkspace accepts absolute or workspace-relative dest and
+// requires the resolved path to stay inside the workspace root.
+func resolveInsideWorkspace(rootPath, dest string) (abs, rel string, err error) {
+	candidate := dest
+	if !filepath.IsAbs(dest) {
+		candidate = filepath.Join(rootPath, filepath.FromSlash(dest))
+	}
+	rel, err = fsx.RelContained(rootPath, candidate)
+	if err != nil {
+		return "", "", err
+	}
+	// Reject the workspace root itself as a delete target.
+	if rel == "." || rel == "" {
+		return "", "", schema.Validation("path_escape", "refusing workspace root as recover target", nil)
+	}
+	// Extra hardening: normalized slash path must not escape via prefix tricks.
+	if strings.HasPrefix(rel, "../") || rel == ".." {
+		return "", "", schema.Validation("path_escape", "path escapes workspace", nil)
+	}
+	abs = filepath.Join(rootPath, filepath.FromSlash(rel))
+	return abs, filepath.ToSlash(rel), nil
 }

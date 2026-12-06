@@ -226,13 +226,22 @@ func (s *Service) Archive(id string) (*Location, error) {
 		return nil, err
 	}
 	var active []string
+	var nested []string
 	for _, d := range desc {
-		if !d.Archived && d.Meta.Status == schema.TaskActive {
+		if d.Archived {
+			continue
+		}
+		if d.Meta.Status == schema.TaskActive {
 			active = append(active, d.ID)
 		}
+		// Keep archive/<id>/ flat: refuse while any descendant still lives under the parent tree.
+		nested = append(nested, d.ID)
 	}
 	if len(active) > 0 {
 		return nil, schema.Conflict("active_descendants", "archive descendants first or finish them", map[string]any{"active": active})
+	}
+	if len(nested) > 0 {
+		return nil, schema.Conflict("nested_descendants", "archive or move nested descendants before archiving parent (keeps archive/<id>/ flat)", map[string]any{"descendants": nested})
 	}
 
 	locks := []string{lock.TaskLock(s.WS.Root, id)}
