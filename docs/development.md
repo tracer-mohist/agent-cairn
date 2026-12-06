@@ -79,15 +79,15 @@ Do **not** create release tags from routine development agents. Version string: 
 
 ### `scripts/file-history`
 
-Read-only engineering helper (not part of the `agents-workspace` product binary). Reconstructs a file’s Git history as a typed relationship graph. Collaboration-platform enrichment is staged; use `--git-only` for the Git milestone.
+Read-only engineering helper (not part of the `agents-workspace` product binary). Reconstructs a file’s Git history as a typed relationship graph. On GitHub remotes it can attach linked PRs/Issues via the REST API (`GITHUB_TOKEN` / `GH_TOKEN` optional for higher rate limits). Use `--git-only` to skip forge lookup. Origin remotes stay explicitly unavailable (no fake success; Issues unsupported per T2).
 
 ```bash
 go run ./scripts/file-history --git-only <PATH>
-go run ./scripts/file-history --git-only --json <PATH>
+go run ./scripts/file-history --json <PATH>
 go test ./scripts/file-history/...
 ```
 
-Public contracts live in `scripts/file-history/types.go` (`schema_version`, nodes, edges, evidence, completeness). Detailed usage lands with the integration milestone; do not invent in-repo ADR/decision logs for this tool.
+Public contracts live in `scripts/file-history/types.go` (`schema_version`, nodes, edges, evidence, completeness). Do not invent in-repo ADR/decision logs for this tool.
 
 ## Layout reminder
 
