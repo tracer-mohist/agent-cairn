@@ -11,8 +11,12 @@ func TestResolveUnderRejectsEscapeAndAbsolute(t *testing.T) {
 	if _, _, err := ResolveUnder(root, "../outside"); err == nil {
 		t.Fatal("expected .. escape rejection")
 	}
+	// Unix-rooted form must be rejected on every OS (Windows Join would otherwise nest it).
 	if _, _, err := ResolveUnder(root, "/etc/passwd"); err == nil {
 		t.Fatal("expected absolute rejection")
+	}
+	if _, _, err := ResolveUnder(root, `\Windows\System32`); err == nil {
+		t.Fatal("expected rooted-backslash rejection")
 	}
 	abs, rel, err := ResolveUnder(root, "ok/file.txt")
 	if err != nil {

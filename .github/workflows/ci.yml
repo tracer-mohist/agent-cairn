@@ -26,6 +26,13 @@ jobs:
     name: verify (windows)
     runs-on: windows-latest
     steps:
+      # Windows runners default core.autocrlf=true; that turns LF blobs into CRLF
+      # working trees and makes gofmt -l report every .go file as dirty.
+      - name: Disable Git CRLF conversion
+        shell: bash
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:

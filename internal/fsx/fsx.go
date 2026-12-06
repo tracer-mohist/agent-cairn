@@ -81,27 +81,45 @@ func ContainmentError(root, candidate string) error {
 	return nil
 }
 
-func RelContained(root, candidate string) (string, error) {
-	absRoot, err := filepath.Abs(root)
+// Canonicalize returns an absolute path whose longest existing prefix has been
+// resolved with EvalSymlinks. On Windows this collapses 8.3 short names
+// (e.g. RUNNER~1) to the long form so containment checks stay consistent.
+func Canonicalize(path string) (string, error) {
+	abs, err := filepath.Abs(path)
 	if err != nil {
 		return "", err
 	}
-	absCand, err := filepath.Abs(candidate)
-	if err != nil {
-		return "", err
-	}
-	// Resolve symlinks for containment check when possible.
-	if resolved, err := filepath.EvalSymlinks(absRoot); err == nil {
-		absRoot = resolved
-	}
-	parent := filepath.Dir(absCand)
-	base := filepath.Base(absCand)
-	if resolvedParent, err := filepath.EvalSymlinks(parent); err == nil {
-		absCand = filepath.Join(resolvedParent, base)
-	} else if Exists(absCand) {
-		if resolved, err := filepath.EvalSymlinks(absCand); err == nil {
-			absCand = resolved
+	var missing []string
+	cur := abs
+	for {
+		if resolved, err := filepath.EvalSymlinks(cur); err == nil {
+			if len(missing) == 0 {
+				return resolved, nil
+			}
+			parts := make([]string, 0, 1+len(missing))
+			parts = append(parts, resolved)
+			for i := len(missing) - 1; i >= 0; i-- {
+				parts = append(parts, missing[i])
+			}
+			return filepath.Join(parts...), nil
 		}
+		dir := filepath.Dir(cur)
+		if dir == cur {
+			return abs, nil
+		}
+		missing = append(missing, filepath.Base(cur))
+		cur = dir
+	}
+}
+
+func RelContained(root, candidate string) (string, error) {
+	absRoot, err := Canonicalize(root)
+	if err != nil {
+		return "", err
+	}
+	absCand, err := Canonicalize(candidate)
+	if err != nil {
+		return "", err
 	}
 	rel, err := filepath.Rel(absRoot, absCand)
 	if err != nil {
@@ -122,7 +140,7 @@ func ResolveUnder(root, relOrAbs string) (string, string, error) {
 		return "", "", schema.Usage("missing_path", "path is required", nil)
 	}
 	var candidate string
-	if filepath.IsAbs(relOrAbs) {
+	if isAbsoluteInput(relOrAbs) {
 		candidate = relOrAbs
 	} else {
 		candidate = filepath.Join(root, relOrAbs)
@@ -133,6 +151,16 @@ func ResolveUnder(root, relOrAbs string) (string, string, error) {
 	}
 	abs := filepath.Join(root, filepath.FromSlash(rel))
 	return abs, filepath.ToSlash(rel), nil
+}
+
+// isAbsoluteInput reports paths that must not be joined under a workspace root.
+// On Windows, filepath.IsAbs is false for Unix-rooted inputs like "/etc/passwd",
+// and filepath.Join would nest them inside the root; treat leading / or \ as absolute.
+func isAbsoluteInput(p string) bool {
+	if filepath.IsAbs(p) {
+		return true
+	}
+	return p != "" && (p[0] == '/' || p[0] == '\\')
 }
 
 func CopyFile(src, dst string) error {

@@ -1,6 +1,8 @@
 package task_test
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"agents-workspace/internal/schema"
@@ -60,6 +62,43 @@ func TestArchiveRequiresTerminalStatus(t *testing.T) {
 		if se.ExitCode != schema.ExitConflict && se.ExitCode != schema.ExitValidation {
 			t.Fatalf("unexpected exit %d", se.ExitCode)
 		}
+	}
+}
+
+func TestParentArchiveRefusesNestedDescendants(t *testing.T) {
+	ws, svc := setupWS(t)
+	if _, err := svc.Create("P", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Create("C", "P", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Cancel("C", "done"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Complete("P"); err != nil {
+		t.Fatal(err)
+	}
+	err := mustErr(t, func() error {
+		_, e := svc.Archive("P")
+		return e
+	})
+	se, ok := err.(*schema.Error)
+	if !ok || se.Code != "nested_descendants" {
+		t.Fatalf("want nested_descendants, got %v", err)
+	}
+	// After archiving child flat, parent archive succeeds.
+	if _, err := svc.Archive("C"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Archive("P"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(ws.Root, "archive", "C", "task.toml")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(ws.Root, "archive", "P", "task.toml")); err != nil {
+		t.Fatal(err)
 	}
 }
 

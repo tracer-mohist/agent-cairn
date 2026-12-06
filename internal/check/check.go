@@ -43,6 +43,8 @@ func Run(ws *root.Workspace, rel string) (map[string]any, error) {
 		}
 	}
 
+	issues = append(issues, scanCorruptTaskMeta(ws.Root)...)
+
 	locs, err := task.Scan(ws.Root)
 	if err != nil {
 		issues = append(issues, Issue{Severity: "error", Code: "task_scan", Message: err.Error()})
@@ -128,4 +130,34 @@ func Run(ws *root.Workspace, rel string) (map[string]any, error) {
 		"warnings": warnings,
 		"issues":   issues,
 	}, nil
+}
+
+// scanCorruptTaskMeta walks work/ and archive/ for task.toml files that fail to parse
+// or fail schema checks — Scan() skips these, so check must surface them explicitly.
+func scanCorruptTaskMeta(wsRoot string) []Issue {
+	var issues []Issue
+	for _, base := range []string{
+		filepath.Join(wsRoot, schema.DirWork),
+		filepath.Join(wsRoot, schema.DirArchive),
+	} {
+		if !fsx.Exists(base) {
+			continue
+		}
+		_ = filepath.WalkDir(base, func(path string, d os.DirEntry, err error) error {
+			if err != nil || d.IsDir() || d.Name() != schema.FileTask {
+				return nil
+			}
+			dir := filepath.Dir(path)
+			if _, err := task.ReadMeta(dir); err != nil {
+				issues = append(issues, Issue{
+					Severity: "error",
+					Code:     "task_meta_invalid",
+					Message:  err.Error(),
+					Path:     root.Rel(wsRoot, dir),
+				})
+			}
+			return nil
+		})
+	}
+	return issues
 }

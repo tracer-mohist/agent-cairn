@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 
@@ -111,7 +112,11 @@ func buildTestBinary(t *testing.T) string {
 			testBinErr = err
 			return
 		}
-		testBinPath = filepath.Join(dir, "agents-workspace")
+		name := "agents-workspace"
+		if runtime.GOOS == "windows" {
+			name += ".exe"
+		}
+		testBinPath = filepath.Join(dir, name)
 		cmd := exec.Command("go", "build", "-o", testBinPath, "agents-workspace/cmd/agents-workspace")
 		cmd.Dir = findModuleRoot(t)
 		out, err := cmd.CombinedOutput()
