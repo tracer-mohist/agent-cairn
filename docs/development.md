@@ -22,6 +22,7 @@ Automation owns deterministic work (format, lint, test invocation). When a gate 
 ## One command
 
 ```bash
+make             # list targets (same as make help)
 make verify      # local full gate: fmt-check + lint + test + build
 make verify-ci   # CI gate: verify + test-race
 ```
