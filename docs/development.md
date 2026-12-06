@@ -74,7 +74,7 @@ Complex gate and release logic lives in shell scripts (each starts with `set -eu
 ## CI / CD
 
 - **CI** (`.github/workflows/ci.yml`): on push/PR to `main` — Linux `make verify-ci`; Windows runs `scripts/continuous-integration/windows-crlf-hygiene.sh` then `fmt-check` + `lint` + `test` + `build`. Explicit `permissions: contents: read`, concurrency cancel-in-progress, job timeouts, and `persist-credentials: false` on checkout. Actions are pinned to full commit SHAs.
-- **govulncheck** (`.github/workflows/govulncheck.yml`): weekly schedule + path filters; runs `make govulncheck` (pinned `golang.org/x/vuln` via the `tool` directive in `go.mod`).
+- **govulncheck** (`.github/workflows/govulncheck.yml`) (issue #20): weekly schedule + path filters; runs `make govulncheck` (pinned `golang.org/x/vuln` via the `tool` directive in `go.mod`).
 - **CD** (`.github/workflows/release.yml`): on annotated tag `v*` — read-only `build` job (`require-tag-on-main`, `verify-ci`, `release-build`, upload `dist/` artifact), then least-privilege `publish` job (attestations + GitHub Release). Write permissions are only on `publish`.
 
 Do **not** create release tags from routine development agents. Version string: update `internal/cli.Version` in the same change set that cuts a release tag.
@@ -132,3 +132,4 @@ Public contracts live in `scripts/file-history/types.go` (`schema_version`, node
 ## Layout reminder
 
 Product workspace layout (`work/`, `inbox/`, `.layout/locks`, …) is managed by the CLI at runtime. Engineering files (`Makefile`, `.githooks`, workflows, `scripts/continuous-integration`, `scripts/continuous-delivery`) belong only to **this** git repository.
+
