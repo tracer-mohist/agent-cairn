@@ -1,11 +1,11 @@
 package main
 
-import "strings"
+import (
+	"net/url"
+	"strings"
+)
 
 // PlatformResult is the collaboration-platform adapter output.
-// T3 will populate proven Origin surfaces only. This stub reports status from
-// T2 research without inventing Issue APIs or unverified endpoints.
-// See Project store docs/file-history-origin-capabilities.md.
 type PlatformResult struct {
 	Status         string // skipped | unavailable | unsupported | partial | ok
 	Provider       string // e.g. origin, github, none, unknown
@@ -17,11 +17,10 @@ type PlatformResult struct {
 	Issues         int
 }
 
-// CollectPlatformHistory is a stub until T3. It does not call Origin or invent Issues.
-// When gitOnly is set, platform lookup is skipped. Otherwise status is unavailable
-// with T2-derived limitations so Git-only results remain usable.
+// CollectPlatformHistory routes to a provider-specific adapter.
+// --git-only skips platform lookup. GitHub uses the REST API (fakeable in tests).
+// Origin remains a stub: Issues unsupported; PR surfaces UNVERIFIED — no fake success.
 func CollectPlatformHistory(git *GitCollection, gitOnly bool, relationDepth int) PlatformResult {
-	_ = relationDepth
 	if gitOnly {
 		return PlatformResult{
 			Status:   "skipped",
@@ -31,33 +30,31 @@ func CollectPlatformHistory(git *GitCollection, gitOnly bool, relationDepth int)
 			},
 		}
 	}
+	if git == nil {
+		return PlatformResult{
+			Status:   "unavailable",
+			Provider: "unknown",
+			Limitations: []string{
+				"no Git collection available; collaboration platform lookup skipped",
+			},
+		}
+	}
+
 	provider := detectProviderHint(git)
-	lim := []string{
-		"collaboration platform adapter not implemented yet (T3 pending)",
-		"returning Git-only graph with explicit platform status",
-	}
 	switch provider {
-	case "origin":
-		lim = append(lim,
-			"T2: Origin has no Issues API — issue nodes/edges unsupported for this forge",
-			"T2: commit→PR via origin pr search / mergeCommitShas available; mid-push commits unverified",
-			"T2: PR commits/reviews/discussions surfaces available; live payload unverified (0 PRs on repo at research time)",
-			"T2: stack parent available as structured relation; generic depends_on unsupported",
-			"T2: prefer origin CLI --json; raw origin api may require CURSOR_API_KEY",
-		)
 	case "github":
-		lim = append(lim,
-			"remote looks like GitHub but this repository's authority is Origin (no-mirror); do not assume GitHub APIs",
-		)
+		return collectGitHubPlatform(git, relationDepth)
+	case "origin":
+		return collectOriginPlatformStub(git)
 	default:
-		lim = append(lim,
-			"provider unknown; do not invent forge APIs until remote capabilities are verified",
-		)
-	}
-	return PlatformResult{
-		Status:      "unavailable",
-		Provider:    provider,
-		Limitations: lim,
+		return PlatformResult{
+			Status:   "unavailable",
+			Provider: provider,
+			Limitations: []string{
+				"provider unknown; do not invent forge APIs until remote capabilities are verified",
+				"returning Git-only graph with explicit platform status",
+			},
+		}
 	}
 }
 
@@ -65,7 +62,7 @@ func detectProviderHint(git *GitCollection) string {
 	if git == nil || git.RemoteURL == "" {
 		return "unknown"
 	}
-	u := strings.ToLower(git.RemoteURL)
+	u := strings.ToLower(sanitizeRemoteURL(git.RemoteURL))
 	switch {
 	case strings.Contains(u, "origin.cursor.com"):
 		return "origin"
@@ -74,4 +71,33 @@ func detectProviderHint(git *GitCollection) string {
 	default:
 		return "unknown"
 	}
+}
+
+// sanitizeRemoteURL strips userinfo so credentials never appear in reports.
+func sanitizeRemoteURL(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	if u, err := url.Parse(raw); err == nil && u.Scheme != "" && u.Host != "" {
+		u.User = nil
+		return u.String()
+	}
+	// git@host:path form — no embedded password typically; still strip userinfo-style prefixes.
+	if at := strings.Index(raw, "@"); at >= 0 && !strings.Contains(raw[:at], "://") {
+		// Keep host:path after user@ for scp-like URLs without rewriting to include tokens.
+		return raw
+	}
+	// https://token:x-oauth-basic@host/... without successful url.Parse edge cases
+	if i := strings.Index(raw, "://"); i >= 0 {
+		rest := raw[i+3:]
+		if at := strings.Index(rest, "@"); at >= 0 {
+			return raw[:i+3] + rest[at+1:]
+		}
+	}
+	return raw
+}
+
+func platformNodeID(kind NodeKind, provider, sourceID string) string {
+	return string(kind) + ":" + provider + ":" + sourceID
 }

@@ -228,8 +228,8 @@ func TestPlatformStubOriginHints(t *testing.T) {
 	if !strings.Contains(joined, "no Issues API") {
 		t.Fatalf("expected Issues unsupported note: %s", joined)
 	}
-	if strings.Contains(strings.ToLower(joined), "implementing github issues") {
-		t.Fatal("must not invent GitHub Issues")
+	if len(p.Nodes) != 0 {
+		t.Fatal("Origin stub must not invent platform nodes")
 	}
 }
 
