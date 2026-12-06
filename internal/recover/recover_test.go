@@ -68,6 +68,89 @@ func TestRecoverRefusesOutsideDest(t *testing.T) {
 	}
 }
 
+func TestRecoverAgentJoinOrphan(t *testing.T) {
+	wsDir := t.TempDir()
+	ws, _, err := root.Init(wsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	taskDir := filepath.Join(wsDir, "work", "T1")
+	agentDir := filepath.Join(taskDir, "agents", "bot")
+	if err := os.MkdirAll(agentDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rec, err := tx.Begin(wsDir, "agent_join", map[string]any{
+		"task":  "T1",
+		"agent": "bot",
+		"dest":  agentDir,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = tx.SetStage(wsDir, rec, "agents_dir")
+	data, err := recover.Run(ws, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	actions := data["actions"].([]map[string]any)
+	if len(actions) != 1 || actions[0]["decision"] != "rollback_remove_dir" {
+		t.Fatalf("actions=%v", actions)
+	}
+	if _, err := os.Stat(agentDir); !os.IsNotExist(err) {
+		t.Fatal("orphan agent dir should be removed")
+	}
+	pending, err := tx.ListPending(wsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pending) != 0 {
+		t.Fatalf("pending left: %d", len(pending))
+	}
+}
+
+func TestRecoverAgentJoinCommitsWhenMetaPresent(t *testing.T) {
+	wsDir := t.TempDir()
+	ws, _, err := root.Init(wsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	agentDir := filepath.Join(wsDir, "work", "T1", "agents", "bot")
+	if err := os.MkdirAll(agentDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	meta := "schema_version = 1\nid = \"bot\"\nrole = \"member\"\nstatus = \"joined\"\njoined_at = \"t\"\n"
+	if err := os.WriteFile(filepath.Join(agentDir, schema.FileAgent), []byte(meta), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rec, err := tx.Begin(wsDir, "agent_join", map[string]any{
+		"task":  "T1",
+		"agent": "bot",
+		"dest":  agentDir,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = tx.SetStage(wsDir, rec, "agents_dir")
+	data, err := recover.Run(ws, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	actions := data["actions"].([]map[string]any)
+	if len(actions) != 1 || actions[0]["decision"] != "commit" {
+		t.Fatalf("actions=%v", actions)
+	}
+	if _, err := os.Stat(filepath.Join(agentDir, schema.FileAgent)); err != nil {
+		t.Fatal("agent meta must survive commit recovery")
+	}
+	pending, err := tx.ListPending(wsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pending) != 0 {
+		t.Fatalf("pending left: %d", len(pending))
+	}
+}
+
 func TestRecoverStillRemovesInWorkspaceOrphan(t *testing.T) {
 	wsDir := t.TempDir()
 	ws, _, err := root.Init(wsDir)

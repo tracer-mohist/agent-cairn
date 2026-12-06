@@ -61,3 +61,13 @@ Membership is the set of `agent.toml` files — not an array inside `task.toml`.
 ## Transactions — `.layout/transactions/*.json`
 
 Used for multi-object operations. `recover` commits or rolls back pending records using fixed rules.
+
+Known ops with automatic recovery:
+
+| Op | Pending meaning | Safe recover |
+|----|-----------------|--------------|
+| `task_create` | Task dir create in progress | Commit if `task.toml` exists; remove incomplete in-workspace dir otherwise; refuse outside-workspace `dest` |
+| `agent_join` | Agent dir create in progress | Commit if `agent.toml` exists; remove incomplete in-workspace agent dir otherwise; refuse outside-workspace `dest` |
+| `promote` | Promote copy/write in progress | Commit if dest exists; noop rollback if absent; refuse outside-workspace `dest` |
+
+Other pending ops stay `stop_ambiguous` for manual resolution.
