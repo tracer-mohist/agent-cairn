@@ -65,18 +65,28 @@ Errors use stable `code`, human `message`, structured `details`, and `retryable`
 - `task create <ID> [--parent ID] [--project PATH]`
 - `task list` / `task show <ID>`
 - `task join <ID> --agent ID [--role ROLE]`
-- `task leave <ID> --agent ID`
+- `task leave <ID> --agent ID [--release-uses]`
 - `task role set <ID> --agent ID --role ROLE`
 - `task link|unlink <ID> --project PATH`
 - `task import <ID> <ITEM> [--move]` — `<ITEM>` is a single inbox entry name (same rule as `inbox discard`)
 - `task complete|cancel|reopen <ID>`
 - `task archive|restore <ID>`
 
+### Coordination
+
+- `resource use <PATH> --mode read|exclusive [--purpose TEXT] [--ttl DUR|--until TIME]` — declare a cooperative claim on a claimable path (`shared/**`, `projects/**`, task `input|output/**`)
+- `resource list [--task ID] [--agent ID] [--path PREFIX] [--limit N]`
+- `resource renew <PATH> [--ttl DUR|--until TIME]`
+- `resource release <PATH> [--reason TEXT]`
+- `resource release <PATH> --agent ID --force --reason TEXT` — cooperative force-release (any FS-capable caller; `--force` is a label, not a privilege system)
+
+Default lease TTL is 4h (max 72h). Expired claims become `stale` and no longer conflict; they still block `task leave` unless released or `--release-uses`. `promote` refuses destinations overlapping foreign active read or exclusive claims.
+
 ### Material
 
 - `intake <SOURCE> [--as NAME]` — copy into `inbox/`
 - `inbox list|discard <ITEM>` — `<ITEM>` is a single inbox entry name (no path separators)
-- `promote <ARTIFACT> --to <DEST> [--dry-run]` — from current agent `artifacts/` only; filesystem publish (copy, no overwrite), **not** a Git merge/commit
+- `promote <ARTIFACT> --to <DEST> [--dry-run]` — from current agent `artifacts/` only; filesystem publish (copy, no overwrite), **not** a Git merge/commit; also checks active resource declarations
 
 ## Example session
 

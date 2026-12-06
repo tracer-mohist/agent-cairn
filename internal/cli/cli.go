@@ -5,6 +5,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"agents-workspace/internal/agent"
 	"agents-workspace/internal/check"
@@ -16,6 +17,7 @@ import (
 	"agents-workspace/internal/pattern"
 	"agents-workspace/internal/promote"
 	"agents-workspace/internal/recover"
+	"agents-workspace/internal/resource"
 	"agents-workspace/internal/root"
 	"agents-workspace/internal/schema"
 	"agents-workspace/internal/task"
@@ -71,6 +73,8 @@ func Main(args []string) int {
 		return runInbox(g, rest)
 	case "promote":
 		return runPromote(g, rest)
+	case "resource":
+		return runResource(g, rest)
 	default:
 		p := output.New(g.JSON, cmd)
 		return p.Fail(schema.Usage("unknown_command", fmt.Sprintf("unknown command %q", cmd), nil), nil)
@@ -453,19 +457,22 @@ func runTask(g *Global, args []string) int {
 		return p.Success(data, nil)
 	case "leave":
 		id, agentID := "", g.Agent
+		releaseUses := false
 		for i := 0; i < len(rest); i++ {
 			switch {
 			case rest[i] == "--agent" && i+1 < len(rest):
 				i++
 				agentID = rest[i]
+			case rest[i] == "--release-uses":
+				releaseUses = true
 			case !strings.HasPrefix(rest[i], "-") && id == "":
 				id = rest[i]
 			}
 		}
 		if id == "" || agentID == "" {
-			return p.Fail(schema.Usage("missing_args", "usage: task leave <ID> --agent ID", nil), nil)
+			return p.Fail(schema.Usage("missing_args", "usage: task leave <ID> --agent ID [--release-uses]", nil), nil)
 		}
-		data, err := svc.Leave(id, agentID)
+		data, err := svc.Leave(id, agentID, releaseUses)
 		if err != nil {
 			return p.Fail(schema.AsError(err), nil)
 		}
@@ -657,6 +664,187 @@ func runInbox(g *Global, args []string) int {
 	}
 }
 
+func runResource(g *Global, args []string) int {
+	if len(args) == 0 {
+		p := output.New(g.JSON, "resource")
+		return p.Fail(schema.Usage("missing_subcommand", "usage: resource use|list|renew|release", nil), nil)
+	}
+	sub := args[0]
+	rest := args[1:]
+	p := output.New(g.JSON, "resource "+sub)
+	ws, serr := openWS(g, true)
+	if serr != nil {
+		return p.Fail(serr, nil)
+	}
+	switch sub {
+	case "use":
+		path, mode, purpose, ttlStr, untilStr := "", "", "", "", ""
+		taskID, agentID := g.Task, g.Agent
+		for i := 0; i < len(rest); i++ {
+			switch {
+			case rest[i] == "--mode" && i+1 < len(rest):
+				i++
+				mode = rest[i]
+			case strings.HasPrefix(rest[i], "--mode="):
+				mode = strings.TrimPrefix(rest[i], "--mode=")
+			case rest[i] == "--purpose" && i+1 < len(rest):
+				i++
+				purpose = rest[i]
+			case strings.HasPrefix(rest[i], "--purpose="):
+				purpose = strings.TrimPrefix(rest[i], "--purpose=")
+			case rest[i] == "--ttl" && i+1 < len(rest):
+				i++
+				ttlStr = rest[i]
+			case strings.HasPrefix(rest[i], "--ttl="):
+				ttlStr = strings.TrimPrefix(rest[i], "--ttl=")
+			case rest[i] == "--until" && i+1 < len(rest):
+				i++
+				untilStr = rest[i]
+			case strings.HasPrefix(rest[i], "--until="):
+				untilStr = strings.TrimPrefix(rest[i], "--until=")
+			case rest[i] == "--task" && i+1 < len(rest):
+				i++
+				taskID = rest[i]
+			case rest[i] == "--agent" && i+1 < len(rest):
+				i++
+				agentID = rest[i]
+			case !strings.HasPrefix(rest[i], "-") && path == "":
+				path = rest[i]
+			}
+		}
+		if path == "" || mode == "" {
+			return p.Fail(schema.Usage("missing_args", "usage: resource use <PATH> --mode read|exclusive [--purpose TEXT] [--ttl DUR|--until TIME]", nil), nil)
+		}
+		opts := resource.UseOpts{Mode: mode, Purpose: purpose}
+		if err := applyTTLFlags(&opts, ttlStr, untilStr); err != nil {
+			return p.Fail(schema.AsError(err), nil)
+		}
+		data, err := resource.Use(ws, g.Lock, taskID, agentID, path, opts)
+		if err != nil {
+			return p.Fail(schema.AsError(err), nil)
+		}
+		return p.Success(data, nil)
+	case "list":
+		f := resource.ListFilters{TaskID: g.Task, AgentID: g.Agent}
+		for i := 0; i < len(rest); i++ {
+			switch {
+			case rest[i] == "--task" && i+1 < len(rest):
+				i++
+				f.TaskID = rest[i]
+			case rest[i] == "--agent" && i+1 < len(rest):
+				i++
+				f.AgentID = rest[i]
+			case rest[i] == "--path" && i+1 < len(rest):
+				i++
+				f.Prefix = rest[i]
+			case rest[i] == "--limit" && i+1 < len(rest):
+				i++
+				f.Limit, _ = strconv.Atoi(rest[i])
+			}
+		}
+		data, err := resource.List(ws, f)
+		if err != nil {
+			return p.Fail(schema.AsError(err), nil)
+		}
+		return p.Success(data, nil)
+	case "renew":
+		path, ttlStr, untilStr := "", "", ""
+		taskID, agentID := g.Task, g.Agent
+		for i := 0; i < len(rest); i++ {
+			switch {
+			case rest[i] == "--ttl" && i+1 < len(rest):
+				i++
+				ttlStr = rest[i]
+			case strings.HasPrefix(rest[i], "--ttl="):
+				ttlStr = strings.TrimPrefix(rest[i], "--ttl=")
+			case rest[i] == "--until" && i+1 < len(rest):
+				i++
+				untilStr = rest[i]
+			case strings.HasPrefix(rest[i], "--until="):
+				untilStr = strings.TrimPrefix(rest[i], "--until=")
+			case rest[i] == "--task" && i+1 < len(rest):
+				i++
+				taskID = rest[i]
+			case rest[i] == "--agent" && i+1 < len(rest):
+				i++
+				agentID = rest[i]
+			case !strings.HasPrefix(rest[i], "-") && path == "":
+				path = rest[i]
+			}
+		}
+		if path == "" {
+			return p.Fail(schema.Usage("missing_args", "usage: resource renew <PATH> [--ttl DUR|--until TIME]", nil), nil)
+		}
+		opts := resource.UseOpts{}
+		if err := applyTTLFlags(&opts, ttlStr, untilStr); err != nil {
+			return p.Fail(schema.AsError(err), nil)
+		}
+		data, err := resource.Renew(ws, g.Lock, taskID, agentID, path, opts)
+		if err != nil {
+			return p.Fail(schema.AsError(err), nil)
+		}
+		return p.Success(data, nil)
+	case "release":
+		path, reason := "", ""
+		force := false
+		taskID, agentID := g.Task, g.Agent
+		for i := 0; i < len(rest); i++ {
+			switch {
+			case rest[i] == "--force":
+				force = true
+			case rest[i] == "--reason" && i+1 < len(rest):
+				i++
+				reason = rest[i]
+			case strings.HasPrefix(rest[i], "--reason="):
+				reason = strings.TrimPrefix(rest[i], "--reason=")
+			case rest[i] == "--task" && i+1 < len(rest):
+				i++
+				taskID = rest[i]
+			case rest[i] == "--agent" && i+1 < len(rest):
+				i++
+				agentID = rest[i]
+			case !strings.HasPrefix(rest[i], "-") && path == "":
+				path = rest[i]
+			}
+		}
+		if path == "" {
+			return p.Fail(schema.Usage("missing_args", "usage: resource release <PATH> [--reason TEXT] | --force --reason TEXT --agent ID", nil), nil)
+		}
+		data, err := resource.Release(ws, g.Lock, taskID, agentID, path, resource.ReleaseOpts{
+			Reason: reason,
+			Force:  force,
+		})
+		if err != nil {
+			return p.Fail(schema.AsError(err), nil)
+		}
+		return p.Success(data, nil)
+	default:
+		return p.Fail(schema.Usage("unknown_subcommand", "usage: resource use|list|renew|release", nil), nil)
+	}
+}
+
+func applyTTLFlags(opts *resource.UseOpts, ttlStr, untilStr string) error {
+	if ttlStr != "" && untilStr != "" {
+		return schema.Usage("invalid_args", "use only one of --ttl or --until", nil)
+	}
+	if untilStr != "" {
+		t, err := time.Parse(time.RFC3339, untilStr)
+		if err != nil {
+			return schema.Usage("invalid_until", "--until must be RFC3339", map[string]any{"until": untilStr})
+		}
+		opts.Until = t
+		return nil
+	}
+	if ttlStr != "" {
+		d, err := time.ParseDuration(ttlStr)
+		if err != nil {
+			return schema.Usage("invalid_ttl", "--ttl must be a Go duration (e.g. 4h)", map[string]any{"ttl": ttlStr})
+		}
+		opts.TTL = d
+	}
+	return nil
+}
+
 func runPromote(g *Global, args []string) int {
 	p := output.New(g.JSON, "promote")
 	ws, serr := openWS(g, true)
@@ -753,12 +941,19 @@ Task:
   task create <ID> [--parent ID] [--project PATH]
   task list|show <ID>
   task join <ID> --agent ID [--role ROLE]
-  task leave <ID> --agent ID
+  task leave <ID> --agent ID [--release-uses]
   task role set <ID> --agent ID --role ROLE
   task link|unlink <ID> --project PATH
   task import <ID> <ITEM> [--move]
   task complete|cancel|reopen <ID>
   task archive|restore <ID>
+
+Coordination:
+  resource use <PATH> --mode read|exclusive [--purpose TEXT] [--ttl DUR|--until TIME]
+  resource list [--task ID] [--agent ID] [--path PREFIX] [--limit N]
+  resource renew <PATH> [--ttl DUR|--until TIME]
+  resource release <PATH> [--reason TEXT]
+  resource release <PATH> --agent ID --force --reason TEXT
 
 Material:
   intake <SOURCE> [--as NAME]

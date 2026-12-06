@@ -4,10 +4,12 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"agents-workspace/internal/agent"
 	"agents-workspace/internal/fsx"
 	"agents-workspace/internal/pattern"
+	"agents-workspace/internal/resource"
 	"agents-workspace/internal/root"
 	"agents-workspace/internal/schema"
 	"agents-workspace/internal/task"
@@ -80,6 +82,7 @@ func Run(ws *root.Workspace, rel string) (map[string]any, error) {
 			}
 		}
 	}
+	issues = append(issues, checkResourceClaims(ws.Root, locs)...)
 	// parent existence
 	for _, loc := range locs {
 		if loc.Meta.Parent == "" {
@@ -137,6 +140,104 @@ func Run(ws *root.Workspace, rel string) (map[string]any, error) {
 		"warnings": warnings,
 		"issues":   issues,
 	}, nil
+}
+
+func checkResourceClaims(wsRoot string, locs []task.Location) []Issue {
+	now := time.Now().UTC()
+	claims, err := resource.ScanClaims(wsRoot, now)
+	if err != nil {
+		return []Issue{{Severity: "error", Code: "resource_scan", Message: err.Error()}}
+	}
+	var issues []Issue
+	locByID := map[string]task.Location{}
+	for _, loc := range locs {
+		locByID[loc.ID] = loc
+	}
+	// Pairwise active conflicts.
+	for i := 0; i < len(claims); i++ {
+		a := claims[i]
+		agentRel := a.AgentPath
+		if a.Use.State == resource.StateStale || a.Use.State == resource.StateActive {
+			exp, perr := time.Parse(time.RFC3339, a.Use.ExpiresAt)
+			if perr == nil && !now.Before(exp) {
+				issues = append(issues, Issue{
+					Severity: "warning",
+					Code:     "resource_expired",
+					Message:  "resource claim expired",
+					Path:     agentRel + " -> " + a.Use.Path,
+				})
+			} else if a.Use.State == resource.StateStale {
+				issues = append(issues, Issue{
+					Severity: "warning",
+					Code:     "resource_expired",
+					Message:  "resource claim is stale",
+					Path:     agentRel + " -> " + a.Use.Path,
+				})
+			}
+		}
+		if _, err := resource.NormalizePath(wsRoot, a.Use.Path); err != nil {
+			issues = append(issues, Issue{
+				Severity: "error",
+				Code:     "resource_path_invalid",
+				Message:  err.Error(),
+				Path:     agentRel + " -> " + a.Use.Path,
+			})
+		} else {
+			abs := filepath.Join(wsRoot, filepath.FromSlash(a.Use.Path))
+			if !fsx.Exists(abs) {
+				issues = append(issues, Issue{
+					Severity: "warning",
+					Code:     "resource_path_missing",
+					Message:  "claimed path does not exist on disk",
+					Path:     a.Use.Path,
+				})
+			}
+		}
+		loc, ok := locByID[a.TaskID]
+		if ok {
+			ag, rerr := agent.Read(loc.AbsDir, a.AgentID)
+			orphan := false
+			if rerr == nil && ag.Status == schema.AgentLeft && resource.HasBlockingUses([]agent.Use{a.Use}, now) {
+				orphan = true
+			}
+			if (loc.Archived || loc.Meta.Status != schema.TaskActive) && resource.HasBlockingUses([]agent.Use{a.Use}, now) {
+				orphan = true
+			}
+			if orphan {
+				issues = append(issues, Issue{
+					Severity: "warning",
+					Code:     "resource_orphan",
+					Message:  "resource uses present on left agent or non-active task",
+					Path:     agentRel + " -> " + a.Use.Path,
+				})
+			}
+		}
+		if a.Use.State != resource.StateActive {
+			continue
+		}
+		for j := i + 1; j < len(claims); j++ {
+			b := claims[j]
+			if b.Use.State != resource.StateActive {
+				continue
+			}
+			if a.TaskID == b.TaskID && a.AgentID == b.AgentID && a.Use.Path == b.Use.Path {
+				continue
+			}
+			if !resource.Overlaps(a.Use.Path, b.Use.Path) {
+				continue
+			}
+			if !resource.ModesConflict(a.Use.Mode, b.Use.Mode) {
+				continue
+			}
+			issues = append(issues, Issue{
+				Severity: "error",
+				Code:     "resource_conflict",
+				Message:  "overlapping active resource declarations",
+				Path:     a.Use.Path + " vs " + b.Use.Path,
+			})
+		}
+	}
+	return issues
 }
 
 // scanCorruptTaskMeta walks work/ and archive/ for task.toml files that fail to parse
