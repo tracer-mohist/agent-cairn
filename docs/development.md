@@ -79,6 +79,20 @@ Complex gate and release logic lives in shell scripts (each starts with `set -eu
 
 Do **not** create release tags from routine development agents. Version string: update `internal/cli.Version` in the same change set that cuts a release tag.
 
+### Repository settings (maintainers)
+
+These are forge settings (not enforced by files in this tree). Agents without
+`administration` scope cannot apply them; a repo owner should:
+
+1. Add a **branch ruleset** for `main` that requires a pull request, requires
+   status checks `verify-ci (linux)` and `verify (windows)`, and blocks force
+   pushes and branch deletion (issue #18).
+2. Optionally add a **tag ruleset** for `v*` so only maintainers create release tags.
+3. Enable **Dependabot alerts** and **Dependabot security updates** under Code
+   security. Version-update PRs are configured in `.github/dependabot.yml`.
+4. Optionally require Actions to be pinned to full-length commit SHAs (workflows
+   in this repo already pin SHAs).
+
 ## Versioning and releases
 
 This project uses [Semantic Versioning](https://semver.org/) with annotated Git tags of the form `vMAJOR.MINOR.PATCH`.
