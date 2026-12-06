@@ -42,19 +42,25 @@ func (p *Printer) Success(data any, warnings []string) int {
 		data = map[string]any{}
 	}
 	if p.JSON {
-		_ = json.NewEncoder(p.Stdout).Encode(Envelope{
+		if err := json.NewEncoder(p.Stdout).Encode(Envelope{
 			SchemaVersion: schema.SchemaVersion,
 			OK:            true,
 			Command:       p.Command,
 			Data:          data,
 			Warnings:      warnings,
 			Error:         nil,
-		})
+		}); err != nil {
+			return schema.ExitInternal
+		}
 		return schema.ExitOK
 	}
-	writeHuman(p.Stdout, data)
+	if err := writeHuman(p.Stdout, data); err != nil {
+		return schema.ExitInternal
+	}
 	for _, w := range warnings {
-		fmt.Fprintf(p.Stderr, "warning: %s\n", w)
+		if _, err := fmt.Fprintf(p.Stderr, "warning: %s\n", w); err != nil {
+			return schema.ExitInternal
+		}
 	}
 	return schema.ExitOK
 }
@@ -72,46 +78,62 @@ func (p *Printer) Fail(err *schema.Error, data any) int {
 		}
 	}
 	if p.JSON {
-		_ = json.NewEncoder(p.Stdout).Encode(Envelope{
+		if encErr := json.NewEncoder(p.Stdout).Encode(Envelope{
 			SchemaVersion: schema.SchemaVersion,
 			OK:            false,
 			Command:       p.Command,
 			Data:          data,
 			Warnings:      []string{},
 			Error:         err,
-		})
+		}); encErr != nil {
+			return schema.ExitInternal
+		}
 		return err.ExitCode
 	}
-	fmt.Fprintf(p.Stderr, "error: %s (%s)\n", err.Message, err.Code)
+	if _, werr := fmt.Fprintf(p.Stderr, "error: %s (%s)\n", err.Message, err.Code); werr != nil {
+		return schema.ExitInternal
+	}
 	if err.Changed {
-		fmt.Fprintf(p.Stderr, "note: some changes may have been applied\n")
+		if _, werr := fmt.Fprintf(p.Stderr, "note: some changes may have been applied\n"); werr != nil {
+			return schema.ExitInternal
+		}
 	}
 	return err.ExitCode
 }
 
-func writeHuman(w io.Writer, data any) {
+func writeHuman(w io.Writer, data any) error {
 	switch v := data.(type) {
 	case string:
-		fmt.Fprintln(w, v)
+		_, err := fmt.Fprintln(w, v)
+		return err
 	case map[string]any:
 		keys := sortedKeys(v)
 		for _, k := range keys {
-			fmt.Fprintf(w, "%s: %v\n", k, formatValue(v[k]))
+			if _, err := fmt.Fprintf(w, "%s: %v\n", k, formatValue(v[k])); err != nil {
+				return err
+			}
 		}
+		return nil
 	case []map[string]any:
 		for i, row := range v {
 			if i > 0 {
-				fmt.Fprintln(w, "---")
+				if _, err := fmt.Fprintln(w, "---"); err != nil {
+					return err
+				}
 			}
-			writeHuman(w, row)
+			if err := writeHuman(w, row); err != nil {
+				return err
+			}
 		}
+		return nil
 	default:
 		b, err := json.MarshalIndent(data, "", "  ")
 		if err != nil {
-			fmt.Fprintf(w, "%v\n", data)
-			return
+			_, werr := fmt.Fprintf(w, "%v\n", data)
+			return werr
 		}
-		fmt.Fprintln(w, string(b))
+		_, err = fmt.Fprintln(w, string(b))
+		return err
 	}
 }
 

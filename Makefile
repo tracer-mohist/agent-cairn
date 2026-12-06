@@ -2,7 +2,7 @@
 # Product Workspace roots are unrelated to these targets.
 
 GO ?= go
-STATICCHECK_PKG := honnef.co/go/tools/cmd/staticcheck
+GOLANGCI_LINT_PKG := github.com/golangci/golangci-lint/cmd/golangci-lint
 BIN_DIR := bin
 DIST_DIR := dist
 BINARY := agents-workspace
@@ -33,8 +33,7 @@ fmt-check:
 	fi
 
 lint:
-	@$(GO) vet ./...
-	@$(GO) run $(STATICCHECK_PKG) ./...
+	@$(GO) run $(GOLANGCI_LINT_PKG) run ./...
 
 test:
 	@$(GO) test ./...

@@ -86,7 +86,7 @@ func Scan(wsRoot string) ([]Location, error) {
 			}
 			m, err := ReadMeta(path)
 			if err != nil {
-				return nil // skip broken; check will report
+				return nil //nolint:nilerr // skip broken meta; check.Run reports task_meta_invalid
 			}
 			rel := root.Rel(wsRoot, path)
 			out = append(out, Location{ID: m.ID, AbsDir: path, RelDir: rel, Archived: pair.archived || filepath.Base(filepath.Dir(path)) == schema.DirArchive && filepath.Base(path) == m.ID && filepath.Dir(path) == filepath.Join(wsRoot, schema.DirArchive), Meta: m})
