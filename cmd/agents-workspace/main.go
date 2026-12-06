@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"agents-workspace/internal/cli"
+	"github.com/tracer-mohist/agent-cairn/internal/cli"
 )
 
 func main() {

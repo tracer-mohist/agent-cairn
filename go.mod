@@ -1,4 +1,4 @@
-module agents-workspace
+module github.com/tracer-mohist/agent-cairn
 
 go 1.22.1
 

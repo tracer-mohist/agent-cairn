@@ -6,7 +6,7 @@ import (
 	"io"
 	"os"
 
-	"agents-workspace/internal/schema"
+	"github.com/tracer-mohist/agent-cairn/internal/schema"
 )
 
 type Envelope struct {

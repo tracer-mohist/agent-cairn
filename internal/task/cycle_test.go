@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"agents-workspace/internal/schema"
-	"agents-workspace/internal/task"
+	"github.com/tracer-mohist/agent-cairn/internal/schema"
+	"github.com/tracer-mohist/agent-cairn/internal/task"
 )
 
 func TestAllDescendantsDetectsParentCycle(t *testing.T) {

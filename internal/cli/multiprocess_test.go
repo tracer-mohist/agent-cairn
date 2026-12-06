@@ -7,8 +7,8 @@ import (
 	"sync"
 	"testing"
 
-	"agents-workspace/internal/cli"
-	"agents-workspace/internal/schema"
+	"github.com/tracer-mohist/agent-cairn/internal/cli"
+	"github.com/tracer-mohist/agent-cairn/internal/schema"
 )
 
 func TestMultiProcessCreateSameID(t *testing.T) {

@@ -36,8 +36,8 @@ linters-settings:
       - (*os.File).Close
       - (*os.File).Sync
       - io.Closer.Close
-      - (agents-workspace/internal/lock.Lock).Release
-      - (*agents-workspace/internal/lock.Multi).Release
+      - (github.com/tracer-mohist/agent-cairn/internal/lock.Lock).Release
+      - (*github.com/tracer-mohist/agent-cairn/internal/lock.Multi).Release
   depguard:
     rules:
       banned-deprecated:

@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"agents-workspace/internal/fsx"
-	"agents-workspace/internal/lock"
-	"agents-workspace/internal/schema"
+	"github.com/tracer-mohist/agent-cairn/internal/fsx"
+	"github.com/tracer-mohist/agent-cairn/internal/lock"
+	"github.com/tracer-mohist/agent-cairn/internal/schema"
 
 	"github.com/pelletier/go-toml/v2"
 )

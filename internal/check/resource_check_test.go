@@ -4,12 +4,12 @@ import (
 	"testing"
 	"time"
 
-	"agents-workspace/internal/agent"
-	"agents-workspace/internal/check"
-	"agents-workspace/internal/lock"
-	"agents-workspace/internal/resource"
-	"agents-workspace/internal/root"
-	"agents-workspace/internal/task"
+	"github.com/tracer-mohist/agent-cairn/internal/agent"
+	"github.com/tracer-mohist/agent-cairn/internal/check"
+	"github.com/tracer-mohist/agent-cairn/internal/lock"
+	"github.com/tracer-mohist/agent-cairn/internal/resource"
+	"github.com/tracer-mohist/agent-cairn/internal/root"
+	"github.com/tracer-mohist/agent-cairn/internal/task"
 )
 
 func TestCheckResourceConflictIssue(t *testing.T) {

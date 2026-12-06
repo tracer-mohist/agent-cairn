@@ -5,8 +5,8 @@ import (
 	"sync"
 	"testing"
 
-	"agents-workspace/internal/lock"
-	"agents-workspace/internal/schema"
+	"github.com/tracer-mohist/agent-cairn/internal/lock"
+	"github.com/tracer-mohist/agent-cairn/internal/schema"
 )
 
 func TestResourcePathHelpers(t *testing.T) {

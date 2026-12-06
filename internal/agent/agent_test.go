@@ -4,9 +4,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"agents-workspace/internal/agent"
-	"agents-workspace/internal/fsx"
-	"agents-workspace/internal/schema"
+	"github.com/tracer-mohist/agent-cairn/internal/agent"
+	"github.com/tracer-mohist/agent-cairn/internal/fsx"
+	"github.com/tracer-mohist/agent-cairn/internal/schema"
 )
 
 func TestCreateLeaveRejoinAndRole(t *testing.T) {

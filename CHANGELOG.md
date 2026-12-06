@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Module path is now `github.com/tracer-mohist/agent-cairn` so
+  `go install github.com/tracer-mohist/agent-cairn/cmd/agents-workspace@latest`
+  works. Internal imports and the README Install section match.
+
 ### Added
 
 - MIT license (`LICENSE`) and GitHub community health files (Code of Conduct,

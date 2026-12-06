@@ -7,14 +7,14 @@ import (
 	"sync"
 	"time"
 
-	"agents-workspace/internal/agent"
-	"agents-workspace/internal/event"
-	"agents-workspace/internal/fsx"
-	"agents-workspace/internal/inbox"
-	"agents-workspace/internal/lock"
-	"agents-workspace/internal/root"
-	"agents-workspace/internal/schema"
-	"agents-workspace/internal/tx"
+	"github.com/tracer-mohist/agent-cairn/internal/agent"
+	"github.com/tracer-mohist/agent-cairn/internal/event"
+	"github.com/tracer-mohist/agent-cairn/internal/fsx"
+	"github.com/tracer-mohist/agent-cairn/internal/inbox"
+	"github.com/tracer-mohist/agent-cairn/internal/lock"
+	"github.com/tracer-mohist/agent-cairn/internal/root"
+	"github.com/tracer-mohist/agent-cairn/internal/schema"
+	"github.com/tracer-mohist/agent-cairn/internal/tx"
 )
 
 type Service struct {

@@ -5,10 +5,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"agents-workspace/internal/lock"
-	"agents-workspace/internal/promote"
-	"agents-workspace/internal/root"
-	"agents-workspace/internal/task"
+	"github.com/tracer-mohist/agent-cairn/internal/lock"
+	"github.com/tracer-mohist/agent-cairn/internal/promote"
+	"github.com/tracer-mohist/agent-cairn/internal/root"
+	"github.com/tracer-mohist/agent-cairn/internal/task"
 )
 
 func TestDryRunDoesNotCreateOutput(t *testing.T) {

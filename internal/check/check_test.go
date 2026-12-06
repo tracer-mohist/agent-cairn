@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"agents-workspace/internal/check"
-	"agents-workspace/internal/root"
+	"github.com/tracer-mohist/agent-cairn/internal/check"
+	"github.com/tracer-mohist/agent-cairn/internal/root"
 )
 
 func TestCheckReportsParentCycle(t *testing.T) {

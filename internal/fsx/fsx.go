@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"agents-workspace/internal/schema"
+	"github.com/tracer-mohist/agent-cairn/internal/schema"
 )
 
 func Abs(path string) (string, error) {
