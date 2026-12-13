@@ -48,6 +48,8 @@ func Main(args []string) int {
 		return help(g, first(rest))
 	case "version", "--version":
 		return runVersion(g)
+	case "skill":
+		return runSkill(g, rest)
 	case "init":
 		return runInit(g, rest)
 	case "status":
@@ -1026,6 +1028,8 @@ Workspace:
   recover [--dry-run]         Recover incomplete CLI transactions
   migrate [--dry-run]         Schema migration contract
   version                     CLI version
+  help                        Show this usage
+  skill [--format FORMAT]    Print decision guide (stdout only, no workspace)
 
 Pattern:
   pattern list|show|validate

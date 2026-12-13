@@ -6,6 +6,8 @@ Directories provide stable physical organization. Metadata (`task.toml`, `agent.
 
 A Workspace is **not** a Git repository by default. The CLI never runs `git init`, never writes `.gitignore`, and never treats Git as concurrency or lifecycle. See [Architecture — Git boundary](docs/architecture.md#git-boundary-and-versioned-content).
 
+`agents-workspace skill` prints a short decision guide on stdout (`--format snippet` drops the YAML header). It does not read a workspace and it does not write a file.
+
 ## Install
 
 ```bash

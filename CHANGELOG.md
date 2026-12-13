@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `agents-workspace skill` prints a static decision guide on stdout
+  (`--format skill|snippet`). `--json` returns `version`, `schema_version`,
+  `format`, and `content` in `data`. The command does not read a workspace
+  or write a file.
+- New `AGENTS.md` files from `init` and the workspace pattern point at
+  `agents-workspace skill`.
 - Dependabot for `gomod` and `github-actions` (weekly).
 - Scheduled / path-triggered `govulncheck` workflow and `make govulncheck`
   (pinned via Go `tool` in `go.mod`).

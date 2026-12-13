@@ -226,7 +226,7 @@ func defaultFileContent(base string) string {
 	case schema.FileTaskMD:
 		return "# Task\n\n## Objective\n\n## Scope\n\n## Constraints\n\n## Acceptance Criteria\n"
 	case schema.FileAgentsMD:
-		return "# AGENTS.md\n\nShared instructions for agents using this workspace.\n"
+		return root.DefaultAgentsMD
 	case schema.FileConfig:
 		return "schema_version = 1\n"
 	case schema.FileTask:
