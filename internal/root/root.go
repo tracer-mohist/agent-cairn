@@ -21,6 +21,13 @@ type Workspace struct {
 	Config Config
 }
 
+// DefaultAgentsMD is the short shared-instructions file created with a workspace.
+// The decision guide stays in `agents-workspace skill` so this file stays a pointer.
+const DefaultAgentsMD = "# AGENTS.md\n\n" +
+	"Shared instructions for agents using this workspace.\n\n" +
+	"Use `agents-workspace` to manage tasks, agents, and material flow.\n" +
+	"Run `agents-workspace skill` for the decision guide.\n"
+
 func Find(explicit string) (*Workspace, error) {
 	var start string
 	if explicit != "" {
@@ -138,7 +145,7 @@ func Init(root string) (*Workspace, bool, error) {
 	}
 	agentsMD := filepath.Join(abs, schema.FileAgentsMD)
 	if !fsx.Exists(agentsMD) {
-		content := "# AGENTS.md\n\nShared instructions for agents using this workspace.\n\nUse `agents-workspace` to manage tasks, agents, and material flow.\n"
+		content := DefaultAgentsMD
 		if err := fsx.WriteFileAtomic(agentsMD, []byte(content), 0o644); err != nil {
 			return nil, created, err
 		}

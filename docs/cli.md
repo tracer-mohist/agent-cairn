@@ -54,6 +54,10 @@ Errors use stable `code`, human `message`, structured `details`, and `retryable`
 - `recover [--dry-run]`
 - `migrate [--dry-run]`
 - `version`
+- `help`
+- `skill [--format skill|snippet]` — print an embedded decision guide on stdout. Format `skill` (default) is a SKILL.md document: YAML frontmatter (`name`, `description`) plus Markdown. `snippet` omits the frontmatter for `AGENTS.md` or a system prompt. Does not read a workspace, does not take `--output`, and does not write a file. `--json` puts `version`, `schema_version`, `format`, and `content` in `data`. The guide is stamped with this CLI's version and `schema_version`.
+
+`version`, `help`, and `skill` do not need a workspace. Other commands do.
 
 ### Pattern
 
@@ -98,6 +102,7 @@ Auxiliary history under `.layout/events/YYYY/MM/event-NNN.note` (not a fourth so
 ## Example session
 
 ```bash
+agents-workspace skill
 agents-workspace init ./ws
 cd ./ws
 mkdir -p projects/billing && echo '{}' > projects/billing/package.json

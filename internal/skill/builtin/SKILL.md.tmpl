@@ -1,0 +1,78 @@
+---
+name: agents-workspace
+description: Decide when to run the agents-workspace CLI, how to pass task and agent identity, and how to publish files without Git or a shared agent directory.
+---
+
+# agents-workspace
+
+Guide for `agents-workspace` {{.Version}} (workspace schema_version {{.SchemaVersion}}).
+Static text: it does not open a workspace, inspect tasks or leases, or write a file.
+Live state stays with `status`, `tree`, `path`, and `resource list`.
+
+## When to invoke
+
+Use the CLI for the workspace contract. Write ordinary drafts straight into your own `scratch/` and `artifacts/`; ask `path` for those directories first.
+
+- `init` or `status` — create the root, or read schema and identity context.
+- `path` — resolve `scratch`, `artifacts`, `input`, `output`, `shared`, or `projects` before writing.
+- `task` — create the work unit, join under an explicit agent id, leave, finish, or archive.
+- `resource` — claim a shared path before changing it; list, renew, and release leases.
+- `promote` — copy one candidate from your `artifacts/` to a destination that does not exist yet.
+- `intake`, `inbox`, and `task import` — bring outside material in.
+- `check`, `recover`, `migrate` — integrity, an interrupted CLI transaction, and the schema contract.
+- `skill` — print this guide. `--format snippet` drops the YAML header for `AGENTS.md` or a system prompt.
+
+Do not use this CLI for Git. Never create or modify `.git`. Do not guess a task id or an agent id from the vendor, the model, the username, or the working directory. If either id is missing, the CLI reports `unknown`.
+
+## Flags and environment
+
+A flag overrides its environment variable. Only the workspace root then falls back to walking parent directories for `.layout/config.toml`. Task and agent are never discovered.
+
+{{.EnvTable}}
+
+`--json` wraps every command in the stdout envelope: `schema_version`, `ok`, `command`, `data`, `warnings`, `error` (`code`, `message`, `details`, `retryable`). `skill --json` stores `version`, `schema_version`, `format`, and `content` in `data`. There is no `--output` flag.
+
+## Invariants
+
+- **Git.** A workspace is not a repository. `init` does not run `git init` and does not write `.gitignore`. `check` ignores `.git`. `promote` copies a file; it is not a commit, merge, or push. Version control inside `projects/` belongs to that project's own tools.
+- **No shared agent directory.** Nothing at the workspace root is a writable `agent/` tree shared by every agent. `task join` creates only `work/<task-id>/agents/<agent-id>/` with `scratch/` and `artifacts/` (the same shape under `archive/` after archive). There is no `repository` area and no worktree command.
+- **Claim before a shared edit.** Before changing `shared/**`, `projects/**`, or a task `input/` or `output/`, run `resource use <path> --mode read|exclusive`. Two `read` claims may overlap. `exclusive` conflicts with any overlap, and `read` conflicts with an overlapping `exclusive`. `scratch/` and `artifacts/` are not claimable. Default lease is 4h; maximum is 72h.
+- **Publish boundary.** Draft in `scratch/`. Put the hand-off file in `artifacts/`. Publish with `promote <file> --to <dest>` after `path artifacts`. The source stays. The destination must be absent. Promote refuses a destination that overlaps another agent's active read or exclusive claim. Typical destinations are that task's `output/`, or a path under `shared/` or `projects/`.
+
+## Lifecycle
+
+Pass `--task` and `--agent` on each call, or export the variables in the table above. Replace the ids below with the ones you were given.
+
+```text
+agents-workspace init
+agents-workspace task create T-001 --project <project>
+agents-workspace task join T-001 --agent <agent> --role <role>
+agents-workspace resource use shared/<path> --mode exclusive --purpose "<why>"
+agents-workspace path artifacts
+agents-workspace promote <file> --to work/T-001/output/<file>
+agents-workspace resource release shared/<path>
+agents-workspace task leave T-001 --agent <agent>
+agents-workspace task complete T-001
+agents-workspace task archive T-001
+agents-workspace check
+```
+
+`task leave`, `task complete`, and `task archive` fail while any of your claims remain, including stale ones. Release them, or pass `--release-uses` to `task leave`. Finish or archive child tasks before the parent. Every joined agent must leave before `complete` or `cancel`.
+
+## Conflicts and stale leases
+
+`resource list` shows claims and computes `stale` from `expires_at` without writing. A stale claim no longer blocks a new `resource use`, but it still blocks leave, complete, and archive. Renew your own live claim with `resource renew` if you are still editing. Release it with `resource release`. Do not pass `--force` for your own claim.
+
+`resource release <path> --agent <id> --force --reason "<why>"` clears another agent's claim. `--force` is a cooperative label, not a privilege. Use it only when the assignment says that agent is gone. Do not delete that agent's files or `.layout/locks` to skip a wait.
+
+Exit 4 means conflict and `retryable` is true: busy lock, overlapping claim, destination already exists, or an illegal task transition. Read `resource list` or `status`, then retry the same command. Exit 5 is a transient operational failure; retry it. Exit 1 means run `recover` (use `--dry-run` to inspect) before assuming a multi-object write finished. Exit 6 is incompatible: this binary cannot operate that schema, and a retry will fail the same way. `migrate` reports a no-op when the workspace is already current.
+
+## Exit codes
+
+{{.ExitTable}}
+
+## Commands
+
+{{.CommandTable}}
+
+`version` and `skill` do not need a workspace. Mutating commands do, and they require the current schema. `status`, `check`, `recover`, and `migrate` can open an older schema far enough to report it.
