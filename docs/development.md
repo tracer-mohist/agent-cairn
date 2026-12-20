@@ -42,7 +42,7 @@ make verify-ci   # CI gate: verify + test-race
 
 ## Tool pins
 
-- Go: `go 1.27.0` / `toolchain go1.27.4` in `go.mod`; CI and release use `go-version-file: go.mod`
+- Go: `go 1.27.0` / `toolchain go1.27.5` in `go.mod`; CI and release use `go-version-file: go.mod`
 - `golangci-lint` v2: exact module version via [`tools.go`](../tools.go) and `go.mod` (never `@latest` in Make/CI). Config: [`.golangci.yml`](../.golangci.yml) with `default: none` + curated `enable` (no wrapcheck / gosec-as-gate / dump-all).
 
 Add or bump tools only through `tools.go` + `go get` / `go mod tidy`.

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Pin `toolchain go1.27.5` in `go.mod` so CI and local builds use the patched
+  Go 1.27 toolchain.
+
+### Security
+
+- Rebuild on Go toolchain `go1.27.5` so reachable standard-library advisories
+  `GO-2026-7052`, `GO-2026-7051`, `GO-2026-7049`, and `GO-2026-7038` are
+  cleared (`govulncheck ./...`).
+
 ### Added
 
 - `agents-workspace skill` prints a static decision guide on stdout
